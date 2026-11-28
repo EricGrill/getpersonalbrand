@@ -10,7 +10,9 @@ import {
   Settings,
   LogOut,
   Globe,
+  Inbox,
 } from "lucide-react"
+import { UnreadMessagesBadge } from "@/app/(app)/messages/unread-badge"
 
 interface DashboardNavProps {
   user: {
@@ -24,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/editor", label: "Editor", icon: Edit },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/messages", label: "Messages", icon: Inbox, unreadBadge: true },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 
@@ -58,6 +61,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
                   >
                     <Icon className="w-4 h-4" />
                     {item.label}
+                    {"unreadBadge" in item && <UnreadMessagesBadge />}
                   </Link>
                 )
               })}
