@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import Link from "next/link"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { siteUrl } from "@/lib/site-url"
 import { Edit, BarChart3, ExternalLink, Settings } from "lucide-react"
 
 export default async function DashboardPage() {
@@ -34,7 +35,7 @@ export default async function DashboardPage() {
     redirect("/onboarding")
   }
 
-  const siteUrl = `${user.username}.getpersonalbrand.com`
+  const siteAddress = siteUrl(user.username).replace(/^https?:\/\//, "")
   const totalViews = user.site?._count.analyticsEvents || 0
 
   return (
@@ -54,12 +55,12 @@ export default async function DashboardPage() {
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Your Site</h2>
             <a
-              href={`/site/${user.username}`}
+              href={siteUrl(user.username)}
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-600 hover:underline flex items-center gap-1 mt-1"
             >
-              {siteUrl}
+              {siteAddress}
               <ExternalLink className="w-4 h-4" />
             </a>
           </div>

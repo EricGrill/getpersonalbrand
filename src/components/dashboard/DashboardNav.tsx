@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { signOut } from "next-auth/react"
+import { siteUrl } from "@/lib/site-url"
 import {
   LayoutDashboard,
   Edit,
@@ -10,7 +11,9 @@ import {
   Settings,
   LogOut,
   Globe,
+  Inbox,
 } from "lucide-react"
+import { UnreadMessagesBadge } from "@/app/(app)/messages/unread-badge"
 
 interface DashboardNavProps {
   user: {
@@ -24,6 +27,7 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/editor", label: "Editor", icon: Edit },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/messages", label: "Messages", icon: Inbox, unreadBadge: true },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 
@@ -58,6 +62,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
                   >
                     <Icon className="w-4 h-4" />
                     {item.label}
+                    {"unreadBadge" in item && <UnreadMessagesBadge />}
                   </Link>
                 )
               })}
@@ -66,7 +71,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
 
           <div className="flex items-center gap-4">
             <a
-              href={`/site/${user.username}`}
+              href={siteUrl(user.username)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
