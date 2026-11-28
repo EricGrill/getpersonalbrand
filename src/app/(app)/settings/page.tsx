@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { siteUrl } from "@/lib/site-url"
 import { DomainManager } from "./domain-manager"
 
 export default async function SettingsPage() {
@@ -54,12 +55,12 @@ export default async function SettingsPage() {
               Site URL
             </label>
             <a
-              href={`/site/${user.username}`}
+              href={siteUrl(user.username)}
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-600 hover:underline"
             >
-              {user.username}.getpersonalbrand.com
+              {siteUrl(user.username).replace(/^https?:\/\//, "")}
             </a>
           </div>
         </div>

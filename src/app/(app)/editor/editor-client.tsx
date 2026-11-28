@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { PageEditor } from "@/components/editor"
 import { Block, SiteTheme } from "@/types/blocks"
+import { siteUrl } from "@/lib/site-url"
 
 interface EditorClientProps {
   siteId: string
@@ -36,7 +37,7 @@ export function EditorClient({
   }
 
   const handlePreview = () => {
-    window.open(`/site/${username}`, "_blank")
+    window.open(siteUrl(username), "_blank")
   }
 
   const handlePublish = async () => {
