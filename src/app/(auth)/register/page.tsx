@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { signIn } from "next-auth/react"
+import { GoogleSignIn } from "../_components/GoogleSignIn"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -156,13 +157,13 @@ export default function RegisterPage() {
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={8}
+                minLength={10}
                 value={formData.password}
                 onChange={handleChange}
                 className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               />
               <p className="mt-1 text-xs text-gray-500">
-                At least 8 characters
+                At least 10 characters, at most 72 bytes.
               </p>
             </div>
           </div>
@@ -175,6 +176,8 @@ export default function RegisterPage() {
             {loading ? "Creating account..." : "Create account"}
           </button>
         </form>
+
+        <GoogleSignIn />
 
         <p className="mt-2 text-center text-sm text-gray-600">
           Already have an account?{" "}
