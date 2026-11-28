@@ -123,6 +123,10 @@ describe.each([
     "/login",
     "/site/alice",
     "/s/alice",
+    "/s/alice.png",
+    "/d/other-site.com",
+    "/d/other-site.com/",
+    "/d/www.other-site.com",
     "/api/auth/session",
     "/api/sites/save",
   ])("returns 404 for %s", (pathname) => {

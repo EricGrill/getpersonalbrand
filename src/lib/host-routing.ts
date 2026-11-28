@@ -55,9 +55,13 @@ function decodeSegment(segment: string): string | null {
   }
 }
 
+// /s/* and /d/* are internal render routes; only this proxy rewrites to them.
+function isInternalRoute(pathname: string): boolean {
+  return /^\/(s|d)(\/|$)/.test(pathname)
+}
+
 function appHostDecision(pathname: string): HostDecision {
-  // /s/* and /d/* are internal render routes; only this proxy rewrites to them.
-  if (/^\/(s|d)(\/|$)/.test(pathname)) return { action: "notFound" }
+  if (isInternalRoute(pathname)) return { action: "notFound" }
 
   const match = /^\/site\/([^/]+)\/?$/.exec(pathname)
   if (match) {
@@ -70,6 +74,8 @@ function appHostDecision(pathname: string): HostDecision {
 
 function tenantDecision(pathname: string, method: string, target: string): HostDecision {
   if (pathname === "/") return { action: "rewrite", pathname: target }
+  // Check internal routes before static assets: /d/other.com has a dot in its last segment.
+  if (isInternalRoute(pathname)) return { action: "notFound" }
   if (isStaticAsset(pathname)) return { action: "next" }
   if (method === "POST" && TENANT_POST_ROUTES.has(pathname.replace(/\/$/, ""))) {
     return { action: "next" }
