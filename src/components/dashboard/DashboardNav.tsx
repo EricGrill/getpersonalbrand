@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { signOut } from "next-auth/react"
+import { siteUrl } from "@/lib/site-url"
 import {
   LayoutDashboard,
   Edit,
@@ -70,7 +71,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
 
           <div className="flex items-center gap-4">
             <a
-              href={`/site/${user.username}`}
+              href={siteUrl(user.username)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
