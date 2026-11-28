@@ -1,46 +1,70 @@
 "use client"
 
 import { AboutBlock as AboutBlockType } from "@/types/blocks"
+import { resolveTemplate } from "@/lib/templates"
+import { PlainText } from "./plain-text"
+import { focusRing, inkStyle } from "./safe-href"
 
 interface Props {
   block: AboutBlockType
   isEditing?: boolean
   onUpdate?: (data: AboutBlockType["data"]) => void
+  template?: string
 }
 
-export function AboutBlock({ block, isEditing, onUpdate }: Props) {
+const FRAME = {
+  modern: "mx-auto max-w-2xl py-16 text-center",
+  bold: "py-12 text-left",
+  classic: "mx-auto max-w-prose border-t py-12 text-left",
+} as const
+
+const TITLE = {
+  modern: "mb-4 font-medium tracking-wide",
+  bold: "mb-4 font-bold uppercase leading-none tracking-tight",
+  classic: "mb-4 font-normal",
+} as const
+
+export function AboutBlock({ block, isEditing, onUpdate, template }: Props) {
+  const templateId = resolveTemplate(template)
   const { title, content } = block.data
 
-  const handleChange = (field: keyof AboutBlockType["data"], value: string) => {
-    if (onUpdate) {
-      onUpdate({ ...block.data, [field]: value })
-    }
+  const update = (patch: Partial<AboutBlockType["data"]>) => {
+    onUpdate?.({ ...block.data, ...patch })
   }
 
   return (
-    <div className="py-8 px-4 max-w-3xl mx-auto">
+    <section
+      data-about-layout={templateId}
+      className={FRAME[templateId]}
+      style={{ ...inkStyle(), borderColor: "var(--gpb-line, #d6d3d1)" }}
+    >
       {isEditing ? (
         <input
           type="text"
           value={title}
-          onChange={(e) => handleChange("title", e.target.value)}
-          className="text-2xl font-bold text-gray-900 bg-transparent border-b-2 border-dashed border-gray-300 focus:border-blue-500 focus:outline-none w-full mb-4"
+          aria-label="About title"
+          onChange={(event) => update({ title: event.target.value })}
+          className={`${TITLE[templateId]} w-full max-w-full border-b-2 border-dashed border-gray-300 bg-transparent text-inherit ${focusRing}`}
+          style={{ fontSize: "var(--gpb-section-size, 1.5rem)" }}
           placeholder="Section Title"
         />
       ) : (
-        <h2 className="text-2xl font-bold text-gray-900 mb-4">{title}</h2>
+        <h2 className={TITLE[templateId]} style={{ fontSize: "var(--gpb-section-size, 1.5rem)" }}>
+          {title}
+        </h2>
       )}
 
       {isEditing ? (
         <textarea
           value={content}
-          onChange={(e) => handleChange("content", e.target.value)}
-          className="text-gray-700 leading-relaxed bg-transparent border-2 border-dashed border-gray-300 focus:border-blue-500 focus:outline-none w-full p-3 rounded resize-none min-h-[150px]"
+          aria-label="About text"
+          onChange={(event) => update({ content: event.target.value })}
+          className={`min-h-[150px] w-full max-w-full rounded border-2 border-dashed border-gray-300 bg-transparent p-3 text-inherit leading-relaxed ${focusRing}`}
           placeholder="Write about yourself..."
         />
       ) : (
-        <div className="text-gray-700 leading-relaxed whitespace-pre-wrap">{content}</div>
+        <PlainText text={content} />
       )}
-    </div>
+    </section>
   )
 }

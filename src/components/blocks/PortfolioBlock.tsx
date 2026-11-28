@@ -1,185 +1,216 @@
 "use client"
 
 import { PortfolioBlock as PortfolioBlockType, PortfolioItem } from "@/types/blocks"
+import { resolveTemplate } from "@/lib/templates"
+import { ImageField } from "@/components/ui/ImageField"
 import { Image as ImageIcon, Plus, Trash2, ExternalLink } from "lucide-react"
+import { externalLinkProps, focusRing, inkStyle, safeImageSrc, safeOutboundHref } from "./safe-href"
 
 interface Props {
   block: PortfolioBlockType
   isEditing?: boolean
   onUpdate?: (data: PortfolioBlockType["data"]) => void
   primaryColor?: string
+  template?: string
 }
 
-export function PortfolioBlock({ block, isEditing, onUpdate, primaryColor = "#2563eb" }: Props) {
+export function PortfolioBlock({
+  block,
+  isEditing,
+  onUpdate,
+  primaryColor = "#2563eb",
+  template,
+}: Props) {
+  const templateId = resolveTemplate(template)
   const { title, projects } = block.data
 
-  const handleTitleChange = (value: string) => {
-    if (onUpdate) {
-      onUpdate({ ...block.data, title: value })
-    }
+  const update = (patch: Partial<PortfolioBlockType["data"]>) => {
+    onUpdate?.({ ...block.data, ...patch })
   }
 
   const handleProjectChange = (
     projectId: string,
     field: keyof PortfolioItem,
-    value: string | null
+    value: string | null,
   ) => {
-    if (onUpdate) {
-      const updatedProjects = projects.map((project) =>
-        project.id === projectId ? { ...project, [field]: value } : project
-      )
-      onUpdate({ ...block.data, projects: updatedProjects })
-    }
+    update({
+      projects: projects.map((project) =>
+        project.id === projectId ? { ...project, [field]: value } : project,
+      ),
+    })
   }
 
   const addProject = () => {
-    if (onUpdate) {
-      onUpdate({
-        ...block.data,
-        projects: [
-          ...projects,
-          {
-            id: crypto.randomUUID(),
-            title: "New Project",
-            description: "Project description...",
-            imageUrl: null,
-            url: null,
-          },
-        ],
-      })
-    }
+    update({
+      projects: [
+        ...projects,
+        {
+          id: crypto.randomUUID(),
+          title: "New Project",
+          description: "Project description...",
+          imageUrl: null,
+          url: null,
+        },
+      ],
+    })
   }
 
   const removeProject = (projectId: string) => {
-    if (onUpdate) {
-      onUpdate({
-        ...block.data,
-        projects: projects.filter((project) => project.id !== projectId),
-      })
-    }
+    update({ projects: projects.filter((project) => project.id !== projectId) })
   }
 
+  const titleClass =
+    templateId === "bold"
+      ? "mb-8 font-bold uppercase tracking-tight"
+      : templateId === "classic"
+        ? "mb-2 font-normal"
+        : "mb-8 text-center font-medium tracking-wide"
+
+  const listClass =
+    templateId === "modern"
+      ? "grid grid-cols-1 gap-8 md:grid-cols-2"
+      : "flex flex-col"
+
   return (
-    <div className="py-8 px-4 max-w-4xl mx-auto">
+    <section data-portfolio-layout={templateId} className="w-full min-w-0 py-12" style={inkStyle(primaryColor)}>
       {isEditing ? (
         <input
           type="text"
           value={title}
-          onChange={(e) => handleTitleChange(e.target.value)}
-          className="text-2xl font-bold text-gray-900 bg-transparent border-b-2 border-dashed border-gray-300 focus:border-blue-500 focus:outline-none w-full mb-6"
+          aria-label="Portfolio title"
+          onChange={(event) => update({ title: event.target.value })}
+          className={`${titleClass} w-full max-w-full border-b-2 border-dashed border-gray-300 bg-transparent text-inherit ${focusRing}`}
+          style={{ fontSize: "var(--gpb-section-size, 1.5rem)" }}
           placeholder="Section Title"
         />
       ) : (
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">{title}</h2>
+        <h2 className={titleClass} style={{ fontSize: "var(--gpb-section-size, 1.5rem)" }}>
+          {title}
+        </h2>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {projects.map((project) => (
-          <div
-            key={project.id}
-            className={`group relative rounded-lg overflow-hidden border ${
-              isEditing ? "border-dashed border-gray-300" : "border-gray-200"
-            }`}
-          >
-            {/* Project Image */}
-            <div className="aspect-video bg-gray-100 relative">
-              {project.imageUrl ? (
-                <img
-                  src={project.imageUrl}
-                  alt={project.title}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <ImageIcon className="w-12 h-12 text-gray-300" />
-                </div>
-              )}
+      <div className={listClass}>
+        {projects.map((project) => {
+          const photo = safeImageSrc(project.imageUrl)
+          const href = safeOutboundHref(project.url)
+          const cardClass =
+            templateId === "modern"
+              ? "min-w-0 overflow-hidden rounded-3xl border"
+              : templateId === "classic"
+                ? "flex min-w-0 flex-col gap-4 border-b py-6 sm:flex-row"
+                : "min-w-0 border-b py-8"
+          return (
+            <article
+              key={project.id}
+              className={`${cardClass} ${isEditing ? "relative" : ""}`}
+              style={{
+                background: templateId === "modern" ? "var(--gpb-surface, #ffffff)" : "transparent",
+                borderColor: "var(--gpb-line, #e2e8f0)",
+              }}
+            >
+              <div className={templateId === "classic" ? "h-24 w-24 shrink-0" : "aspect-video w-full"}>
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={photo}
+                    alt={project.title || "Project image"}
+                    className="h-full w-full max-w-full object-cover"
+                  />
+                ) : (
+                  <div
+                    className="flex h-full w-full items-center justify-center"
+                    style={{ background: "var(--gpb-surface, #f1f5f9)" }}
+                  >
+                    <ImageIcon className="h-10 w-10" style={{ color: "var(--gpb-muted, #94a3b8)" }} aria-hidden="true" />
+                  </div>
+                )}
+              </div>
+
+              <div className={`min-w-0 ${templateId === "modern" ? "p-5" : "flex-1"}`}>
+                {isEditing ? (
+                  <>
+                    <input
+                      type="text"
+                      value={project.title}
+                      aria-label="Project title"
+                      onChange={(event) => handleProjectChange(project.id, "title", event.target.value)}
+                      className={`mb-2 w-full border-b border-gray-300 bg-transparent font-semibold ${focusRing}`}
+                      placeholder="Project Title"
+                    />
+                    <textarea
+                      value={project.description}
+                      aria-label="Project description"
+                      onChange={(event) => handleProjectChange(project.id, "description", event.target.value)}
+                      className={`w-full resize-none rounded border border-gray-300 bg-transparent p-1 text-sm ${focusRing}`}
+                      placeholder="Description"
+                      rows={2}
+                    />
+                    <input
+                      type="text"
+                      value={project.url || ""}
+                      aria-label="Project URL"
+                      onChange={(event) => handleProjectChange(project.id, "url", event.target.value || null)}
+                      className={`mt-2 w-full border-b border-gray-300 bg-transparent text-sm ${focusRing}`}
+                      placeholder="Project URL (optional)"
+                    />
+                    <div className="mt-3">
+                      <ImageField
+                        label="Project image"
+                        value={project.imageUrl}
+                        onChange={(url) => handleProjectChange(project.id, "imageUrl", url)}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h3
+                      className={`break-words font-semibold ${templateId === "bold" ? "text-3xl uppercase leading-none" : "text-lg"}`}
+                    >
+                      {project.title}
+                    </h3>
+                    <p className="mt-2 break-words text-base" style={{ color: "var(--gpb-muted, #475569)" }}>
+                      {project.description}
+                    </p>
+                    {href ? (
+                      <a
+                        href={href}
+                        className={`mt-3 inline-flex max-w-full items-center gap-1 break-words font-medium underline-offset-4 hover:underline ${focusRing}`}
+                        style={{ color: "var(--gpb-fg, #0f172a)", outlineColor: `var(--gpb-primary, ${primaryColor})` }}
+                        {...externalLinkProps(href)}
+                      >
+                        View {project.title}
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                  </>
+                )}
+              </div>
 
               {isEditing && (
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <input
-                    type="url"
-                    value={project.imageUrl || ""}
-                    onChange={(e) =>
-                      handleProjectChange(project.id, "imageUrl", e.target.value || null)
-                    }
-                    className="bg-white px-2 py-1 rounded text-sm w-3/4"
-                    placeholder="Image URL"
-                  />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => removeProject(project.id)}
+                  aria-label={`Remove ${project.title || "project"}`}
+                  className={`absolute right-2 top-2 rounded-full bg-red-500 p-1 text-white ${focusRing}`}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
               )}
-            </div>
-
-            {/* Project Content */}
-            <div className="p-4">
-              {isEditing ? (
-                <>
-                  <input
-                    type="text"
-                    value={project.title}
-                    onChange={(e) => handleProjectChange(project.id, "title", e.target.value)}
-                    className="font-semibold text-gray-900 bg-transparent border-b border-gray-300 focus:border-blue-500 focus:outline-none w-full mb-2"
-                    placeholder="Project Title"
-                  />
-                  <textarea
-                    value={project.description}
-                    onChange={(e) =>
-                      handleProjectChange(project.id, "description", e.target.value)
-                    }
-                    className="text-sm text-gray-600 bg-transparent border border-gray-300 focus:border-blue-500 focus:outline-none w-full p-1 rounded resize-none"
-                    placeholder="Description"
-                    rows={2}
-                  />
-                  <input
-                    type="url"
-                    value={project.url || ""}
-                    onChange={(e) =>
-                      handleProjectChange(project.id, "url", e.target.value || null)
-                    }
-                    className="mt-2 text-sm bg-transparent border-b border-gray-300 focus:border-blue-500 focus:outline-none w-full"
-                    placeholder="Project URL (optional)"
-                  />
-                </>
-              ) : (
-                <>
-                  <h3 className="font-semibold text-gray-900">{project.title}</h3>
-                  <p className="text-sm text-gray-600 mt-1">{project.description}</p>
-                  {project.url && (
-                    <a
-                      href={project.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sm mt-2 hover:underline"
-                      style={{ color: primaryColor }}
-                    >
-                      View Project <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </>
-              )}
-            </div>
-
-            {isEditing && (
-              <button
-                onClick={() => removeProject(project.id)}
-                className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        ))}
+            </article>
+          )
+        })}
 
         {isEditing && (
           <button
+            type="button"
             onClick={addProject}
-            className="aspect-video flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg text-gray-500 hover:border-gray-400 hover:text-gray-600 transition-colors"
+            className={`flex min-h-32 flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-gray-500 hover:border-gray-400 hover:text-gray-600 ${focusRing}`}
           >
-            <Plus className="w-8 h-8 mb-2" />
+            <Plus className="mb-2 h-8 w-8" aria-hidden="true" />
             Add Project
           </button>
         )}
       </div>
-    </div>
+    </section>
   )
 }
