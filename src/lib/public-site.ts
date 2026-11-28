@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import { revalidateTag, unstable_cache } from "next/cache"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { appUrl } from "@/lib/site-url"
 import { Block, DEFAULT_THEME, SiteTheme } from "@/types/blocks"
 
 export const PUBLIC_SITE_REVALIDATE_SECONDS = 60
@@ -147,9 +146,9 @@ export function getPublicSiteMetadata(site: PublicSiteData, canonical: string): 
   const isNewSite = Date.now() - new Date(site.createdAt).getTime() < 24 * 60 * 60 * 1000
   const canonicalUrl = new URL(canonical)
   const shareImagePath = site.domain
-    ? `/d/${encodeURIComponent(site.domain)}/opengraph-image`
-    : `/s/${encodeURIComponent(site.username)}/opengraph-image`
-  const shareImageUrl = appUrl(shareImagePath)
+    ? "/opengraph-image"
+    : `${canonicalUrl.pathname.replace(/\/$/, "")}/opengraph-image`
+  const shareImageUrl = new URL(shareImagePath, canonicalUrl.origin).toString()
 
   return {
     metadataBase: new URL(canonicalUrl.origin),

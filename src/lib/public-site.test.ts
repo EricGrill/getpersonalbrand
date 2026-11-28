@@ -201,7 +201,7 @@ describe("public metadata and cache invalidation", () => {
       type: "profile",
       images: [
         {
-          url: "https://getpersonalbrand.com/d/ada.example.com/opengraph-image",
+          url: "https://ada.example.com/opengraph-image",
           width: 1200,
           height: 630,
           alt: "Ada Lovelace on GetPersonalBrand",
@@ -210,7 +210,7 @@ describe("public metadata and cache invalidation", () => {
     })
     expect(metadata.twitter).toMatchObject({
       card: "summary_large_image",
-      images: ["https://getpersonalbrand.com/d/ada.example.com/opengraph-image"],
+      images: ["https://ada.example.com/opengraph-image"],
     })
   })
 
