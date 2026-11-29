@@ -13,6 +13,8 @@ interface BlockRendererProps {
   isEditing?: boolean
   onUpdate?: (data: Block["data"]) => void
   primaryColor?: string
+  template?: string
+  siteId?: string
   onLinkClick?: (linkId: string) => void
 }
 
@@ -21,6 +23,8 @@ export function BlockRenderer({
   isEditing,
   onUpdate,
   primaryColor,
+  template,
+  siteId,
   onLinkClick,
 }: BlockRendererProps) {
   switch (block.type) {
@@ -31,10 +35,18 @@ export function BlockRenderer({
           isEditing={isEditing}
           onUpdate={onUpdate}
           primaryColor={primaryColor}
+          template={template}
         />
       )
     case "about":
-      return <AboutBlock block={block} isEditing={isEditing} onUpdate={onUpdate} />
+      return (
+        <AboutBlock
+          block={block}
+          isEditing={isEditing}
+          onUpdate={onUpdate}
+          template={template}
+        />
+      )
     case "links":
       return (
         <LinksBlock
@@ -42,6 +54,7 @@ export function BlockRenderer({
           isEditing={isEditing}
           onUpdate={onUpdate}
           primaryColor={primaryColor}
+          template={template}
           onLinkClick={onLinkClick}
         />
       )
@@ -52,6 +65,7 @@ export function BlockRenderer({
           isEditing={isEditing}
           onUpdate={onUpdate}
           primaryColor={primaryColor}
+          template={template}
         />
       )
     case "contact":
@@ -61,6 +75,8 @@ export function BlockRenderer({
           isEditing={isEditing}
           onUpdate={onUpdate}
           primaryColor={primaryColor}
+          template={template}
+          siteId={siteId}
         />
       )
     case "divider":
@@ -70,6 +86,7 @@ export function BlockRenderer({
           isEditing={isEditing}
           onUpdate={onUpdate}
           primaryColor={primaryColor}
+          template={template}
         />
       )
     default:

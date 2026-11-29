@@ -4,11 +4,13 @@ import { Suspense, useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
+import { loginDestination } from "@/lib/auth/redirect"
+import { GoogleSignIn } from "../_components/GoogleSignIn"
 
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard"
+  const callbackUrl = loginDestination(searchParams.get("callbackUrl"))
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -28,7 +30,8 @@ function LoginForm() {
       })
 
       if (result?.error) {
-        setError("Invalid email or password")
+        setError(result.error === "Too many attempts. Please try again in 15 minutes."
+          ? result.error : "Invalid email or password")
       } else {
         router.push(callbackUrl)
       }
@@ -108,6 +111,12 @@ export default function LoginPage() {
         <Suspense fallback={<div className="animate-pulse h-48 bg-gray-100 rounded" />}>
           <LoginForm />
         </Suspense>
+
+        <GoogleSignIn />
+        <div className="flex justify-between text-sm text-blue-600">
+          <Link href="/forgot-password">Forgot password?</Link>
+          <Link href="/verify-email">Resend verification email</Link>
+        </div>
 
         <p className="mt-2 text-center text-sm text-gray-600">
           Don&apos;t have an account?{" "}
