@@ -22,6 +22,7 @@ import {
   isBot,
   referrerHost,
   TRACK_IP_SITE_LIMIT,
+  rateLimitKey,
   visitorHash,
 } from "./ingest"
 
@@ -77,7 +78,25 @@ describe("handleTrackEvent", () => {
     })
     expect(data.visitorHash).toMatch(/^[0-9a-f]{64}$/)
     expect(JSON.stringify(data)).not.toContain("203.0.113.7")
-    expect(rateLimitMock).toHaveBeenCalledWith({ key: "analytics:site-1:203.0.113.7", limit: TRACK_IP_SITE_LIMIT, windowSeconds: 60 })
+    expect(rateLimitMock).toHaveBeenCalledWith({
+      key: expect.stringMatching(/^analytics:site-1:[0-9a-f]{64}$/),
+      limit: TRACK_IP_SITE_LIMIT,
+      windowSeconds: 60,
+    })
+  })
+
+  it("never puts the client IP in a rate-limit key", async () => {
+    for (const ip of ["203.0.113.7", "198.51.100.23", "2001:db8::1"]) {
+      await handleTrackEvent(request({ siteId: "site-1", eventType: "page_view" }, { "x-forwarded-for": ip }))
+    }
+    const keys = rateLimitMock.mock.calls.map(([arg]) => arg.key as string)
+    expect(keys).toHaveLength(3)
+    expect(new Set(keys).size).toBe(3)
+    for (const key of keys) {
+      expect(key).not.toContain("203.0.113.7")
+      expect(key).not.toContain("198.51.100.23")
+      expect(key).not.toContain("2001:db8::1")
+    }
   })
 
   it("accepts a link_click for a published link", async () => {
@@ -163,6 +182,17 @@ describe("visitorHash", () => {
     expect(visitorHash({ ...base, now, ip: "203.0.113.8" })).not.toBe(h)
     expect(visitorHash({ ...base, now, userAgent: "other" })).not.toBe(h)
     expect(visitorHash({ ...base, now, salt: "pepper" })).not.toBe(h)
+  })
+})
+
+describe("rateLimitKey", () => {
+  it("is stable per IP and site, depends on the salt, and hides the IP", () => {
+    const base = { ip: "203.0.113.7", siteId: "site-1", salt: "s" }
+    expect(rateLimitKey(base)).toBe(rateLimitKey({ ...base }))
+    expect(rateLimitKey(base)).not.toBe(rateLimitKey({ ...base, ip: "203.0.113.8" }))
+    expect(rateLimitKey(base)).not.toBe(rateLimitKey({ ...base, siteId: "site-2" }))
+    expect(rateLimitKey(base)).not.toBe(rateLimitKey({ ...base, salt: "t" }))
+    expect(rateLimitKey(base)).not.toContain("203.0.113.7")
   })
 })
 

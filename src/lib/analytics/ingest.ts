@@ -76,6 +76,14 @@ export function visitorHash(input: { ip: string; userAgent: string; siteId: stri
     .digest("hex")
 }
 
+/** Rate-limit key for one IP on one site. The IP is hashed with the salt so the RateLimit table never holds it. */
+export function rateLimitKey(input: { ip: string; siteId: string; salt: string }): string {
+  const digest = createHash("sha256")
+    .update(["rate-limit", input.ip, input.siteId, input.salt].join("\u0000"))
+    .digest("hex")
+  return `analytics:${input.siteId}:${digest}`
+}
+
 /** Link ids from the links blocks of a published snapshot (array of blocks or `{ blocks }`). */
 export function contentLinks(publishedContent: unknown): Map<string, { label: string; url: string }> {
   const links = new Map<string, { label: string; url: string }>()
@@ -146,8 +154,9 @@ export async function handleTrackEvent(req: Request, now: Date = new Date()): Pr
   if (event.eventType === "link_click" && !contentLinks(site.publishedContent).has(event.linkId!)) return NOT_FOUND
 
   const ip = clientIp(req.headers)
+  const salt = analyticsSalt()
   const limit = await rateLimit({
-    key: `analytics:${site.id}:${ip}`,
+    key: rateLimitKey({ ip, siteId: site.id, salt }),
     limit: TRACK_IP_SITE_LIMIT,
     windowSeconds: TRACK_IP_SITE_WINDOW_SECONDS,
   })
@@ -161,7 +170,7 @@ export async function handleTrackEvent(req: Request, now: Date = new Date()): Pr
       referrer: referrerHost(event.referrer),
       country: countryFromHeaders(req.headers),
       deviceType: deviceType(userAgent),
-      visitorHash: visitorHash({ ip, userAgent, siteId: site.id, now, salt: analyticsSalt() }),
+      visitorHash: visitorHash({ ip, userAgent, siteId: site.id, now, salt }),
       timestamp: now,
     },
   })
