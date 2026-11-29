@@ -3,7 +3,28 @@ import { StrictMode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { PublicSite } from "./PublicSite"
-import type { PublicSiteData } from "@/lib/public-site"
+import UserSitePage from "@/app/s/[username]/page"
+import CustomDomainPage from "@/app/d/[domain]/page"
+import {
+  getPublicSiteByDomain,
+  getPublicSiteByUsername,
+  type PublicSiteData,
+} from "@/lib/public-site"
+
+vi.mock("@/lib/public-site", () => ({
+  getPublicSiteByDomain: vi.fn(),
+  getPublicSiteByUsername: vi.fn(),
+  getPublicSiteMetadata: vi.fn(),
+}))
+
+vi.mock("next/font/google", () => ({
+  DM_Sans: () => ({ className: "font-modern", style: { fontFamily: "DM Sans, sans-serif" } }),
+  Oswald: () => ({ className: "font-bold", style: { fontFamily: "Oswald, sans-serif" } }),
+  Libre_Baskerville: () => ({
+    className: "font-classic",
+    style: { fontFamily: "Libre Baskerville, serif" },
+  }),
+}))
 
 const site: PublicSiteData = {
   id: "site-1",
@@ -27,6 +48,16 @@ const site: PublicSiteData = {
         ],
       },
     },
+    {
+      id: "contact-1",
+      type: "contact",
+      data: {
+        title: "Contact Ada",
+        email: null,
+        calendarUrl: null,
+        showForm: true,
+      },
+    },
   ],
 }
 
@@ -34,6 +65,7 @@ let fetchMock: ReturnType<typeof vi.fn>
 let sendBeaconMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  vi.clearAllMocks()
   fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true })))
   sendBeaconMock = vi.fn().mockReturnValue(true)
   vi.stubGlobal("fetch", fetchMock)
@@ -85,7 +117,7 @@ describe("PublicSite", () => {
 
   it("sends a link_click beacon with the clicked link id", async () => {
     render(<PublicSite site={site} />)
-    fireEvent.click(screen.getByRole("button", { name: "Portfolio" }))
+    fireEvent.click(screen.getByRole("link", { name: "Portfolio" }))
 
     expect(sendBeaconMock).toHaveBeenCalledTimes(1)
     const [endpoint, payload] = sendBeaconMock.mock.calls[0]
@@ -96,6 +128,36 @@ describe("PublicSite", () => {
       eventType: "link_click",
       linkId: "link-portfolio",
       referrer: null,
+    })
+  })
+
+  it.each([
+    ["username", undefined],
+    ["custom domain", "ada.example.com"],
+  ])("submits the published site id from the %s render path", async (_label, domain) => {
+    const publicSite = { ...site, ...(domain ? { domain } : {}) }
+    const loader = domain ? getPublicSiteByDomain : getPublicSiteByUsername
+    vi.mocked(loader).mockResolvedValue(publicSite)
+    const page = domain
+      ? await CustomDomainPage({ params: Promise.resolve({ domain }) })
+      : await UserSitePage({ params: Promise.resolve({ username: "ada" }) })
+    render(page)
+
+    expect(loader).toHaveBeenCalledWith(domain ?? "ada")
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Grace Hopper" } })
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "grace@example.com" } })
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Test message" } })
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }))
+
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Message sent"))
+    const contactCall = fetchMock.mock.calls.find(([url]) => url === "/api/contact")
+    expect(contactCall).toBeDefined()
+    expect(JSON.parse(contactCall![1].body)).toEqual({
+      siteId: "site-1",
+      name: "Grace Hopper",
+      email: "grace@example.com",
+      message: "Test message",
+      website: "",
     })
   })
 

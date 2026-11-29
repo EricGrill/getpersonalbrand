@@ -58,6 +58,7 @@ export function PublicSite({ site }: { site: PublicSiteData }) {
       <SiteRenderer
         blocks={site.content}
         theme={site.theme}
+        siteId={site.id}
         onLinkClick={(linkId) => sendLinkClick(site.id, linkId)}
       />
       <footer className="border-t border-gray-100 px-4 py-6 text-center text-xs text-gray-500">
