@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const { prismaMock, rateLimitMock } = vi.hoisted(() => ({
   prismaMock: {
     site: { findUnique: vi.fn() },
+    rateLimit: { aggregate: vi.fn() },
     analyticsEvent: { create: vi.fn() },
   },
   rateLimitMock: vi.fn(),
@@ -53,6 +54,7 @@ function request(body: unknown, headers: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
+  prismaMock.rateLimit.aggregate.mockReset().mockResolvedValue({ _sum: { count: 1 } })
   prismaMock.site.findUnique.mockReset().mockResolvedValue(publishedSite)
   prismaMock.analyticsEvent.create.mockReset().mockResolvedValue({})
   rateLimitMock.mockReset().mockResolvedValue({ ok: true, remaining: 59 })
@@ -81,7 +83,8 @@ describe("handleTrackEvent", () => {
     expect(rateLimitMock).toHaveBeenCalledWith({
       key: expect.stringMatching(/^analytics:site-1:[0-9a-f]{64}$/),
       limit: TRACK_IP_SITE_LIMIT,
-      windowSeconds: 60,
+      windowSeconds: 1,
+      now,
     })
   })
 

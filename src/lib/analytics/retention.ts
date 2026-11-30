@@ -7,11 +7,15 @@ export const RATE_LIMIT_RETENTION_MS = 48 * 60 * 60 * 1000
 
 export function analyticsCutoff(now: Date = new Date()): Date {
   const cutoff = new Date(now)
+  const day = cutoff.getUTCDate()
+  cutoff.setUTCDate(1)
   cutoff.setUTCMonth(cutoff.getUTCMonth() - ANALYTICS_RETENTION_MONTHS)
+  const lastDay = new Date(Date.UTC(cutoff.getUTCFullYear(), cutoff.getUTCMonth() + 1, 0)).getUTCDate()
+  cutoff.setUTCDate(Math.min(day, lastDay))
   return cutoff
 }
 
-/** Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. Without a secret the job is disabled. */
+/** Manual requests require `Authorization: Bearer $CRON_SECRET`. Without a secret the route is disabled. */
 export function cronAuthorized(authorization: string | null, secret: string | undefined): boolean {
   if (!secret) return false
   const expected = Buffer.from(`Bearer ${secret}`)

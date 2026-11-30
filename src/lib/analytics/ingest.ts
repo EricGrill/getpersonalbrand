@@ -155,12 +155,20 @@ export async function handleTrackEvent(req: Request, now: Date = new Date()): Pr
 
   const ip = clientIp(req.headers)
   const salt = analyticsSalt()
-  const limit = await rateLimit({
-    key: rateLimitKey({ ip, siteId: site.id, salt }),
-    limit: TRACK_IP_SITE_LIMIT,
-    windowSeconds: TRACK_IP_SITE_WINDOW_SECONDS,
-  })
+  const key = rateLimitKey({ ip, siteId: site.id, salt })
+  // Match the auth limiter's one-second buckets. Include the entire oldest
+  // bucket and any newer concurrent attempt so rounding and out-of-order
+  // completion cannot admit extra attempts across a minute boundary.
+  const limit = await rateLimit({ key, limit: TRACK_IP_SITE_LIMIT, windowSeconds: 1, now })
   if (!limit.ok) return { status: 429, body: { error: "Too many events." } }
+  const oldest = new Date(Math.floor(now.getTime() / 1000 - TRACK_IP_SITE_WINDOW_SECONDS) * 1000)
+  const recent = await prisma.rateLimit.aggregate({
+    where: { key, windowStart: { gte: oldest } },
+    _sum: { count: true },
+  })
+  if ((recent._sum.count ?? 0) > TRACK_IP_SITE_LIMIT) {
+    return { status: 429, body: { error: "Too many events." } }
+  }
 
   await prisma.analyticsEvent.create({
     data: {

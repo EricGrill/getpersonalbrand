@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { prisma } from "../src/lib/prisma"
 import { handleTrackEvent } from "../src/lib/analytics/ingest"
 import { pruneAnalytics } from "../src/lib/analytics/retention"
@@ -63,6 +63,10 @@ describe.skipIf(!databaseConfigured)("analytics against PostgreSQL", () => {
     draftSiteId = draftUser.site!.id
   })
 
+  beforeEach(async () => {
+    await prisma.analyticsEvent.deleteMany({ where: { siteId } })
+  })
+
   afterAll(async () => {
     await prisma.rateLimit.deleteMany({ where: { key: { startsWith: `analytics:${siteId}:` } } })
     await prisma.user.deleteMany({ where: { username: { startsWith: prefix } } })
@@ -95,6 +99,38 @@ describe.skipIf(!databaseConfigured)("analytics against PostgreSQL", () => {
     expect(await prisma.analyticsEvent.count({ where: { siteId } })).toBe(60)
     // Another IP is unaffected.
     expect((await track(siteId, { eventType: "page_view" }, "198.51.100.62")).status).toBe(202)
+    await prisma.analyticsEvent.deleteMany({ where: { siteId } })
+  })
+
+  it("does not grant another batch at the UTC minute boundary", async () => {
+    const ip = "198.51.100.63"
+    const time = (offset: number) => new Date(NOW.getTime() + offset)
+    for (let i = 0; i < 60; i++) {
+      expect((await track(siteId, { eventType: "page_view" }, ip, time(59_900))).status).toBe(202)
+    }
+    expect((await track(siteId, { eventType: "page_view" }, ip, time(60_100))).status).toBe(429)
+    expect((await track(siteId, { eventType: "page_view" }, ip, time(120_001))).status).toBe(202)
+    expect(await prisma.analyticsEvent.count({ where: { siteId } })).toBe(61)
+    await prisma.analyticsEvent.deleteMany({ where: { siteId } })
+  })
+
+  it("uses UTC boundaries and keeps raw legacy referrers out of aggregates", async () => {
+    const insert = (timestamp: string, referrer: string | null) => ({
+      siteId, eventType: "page_view", timestamp: new Date(timestamp), referrer,
+    })
+    await prisma.analyticsEvent.createMany({ data: [
+      insert("2026-11-22T23:59:59.999Z", "outside.example"),
+      insert("2026-11-23T00:00:00.000Z", "https://www.Example.com/private?q=synthetic#hidden"),
+      insert("2026-11-29T23:59:59.999Z", "example.com"),
+      insert("2026-11-29T00:00:00.000Z", "https://someone:synthetic@example.com/private"),
+      insert("2026-11-30T00:00:00.000Z", "outside.example"),
+    ] })
+    const stats = await getSiteStats(siteId, 7, NOW)
+    expect(stats.totals.views).toBe(3)
+    expect(stats.timeSeries[0]).toMatchObject({ date: "2026-11-23", views: 1 })
+    expect(stats.timeSeries.at(-1)).toMatchObject({ date: "2026-11-29", views: 2 })
+    expect(stats.referrers).toEqual([{ source: "example.com", count: 2 }, { source: "Unknown", count: 1 }])
+    expect(JSON.stringify(stats)).not.toMatch(/synthetic|outside[.]example|private|hidden/)
     await prisma.analyticsEvent.deleteMany({ where: { siteId } })
   })
 

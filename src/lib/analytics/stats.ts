@@ -34,20 +34,19 @@ type CountRow = { key: string | null; count: bigint }
 
 // Identifiers cannot be bound as parameters, so only these columns are allowed.
 const GROUP_COLUMNS = {
-  referrer: Prisma.raw('"referrer"'),
   linkId: Prisma.raw('"linkId"'),
   deviceType: Prisma.raw('"deviceType"'),
   country: Prisma.raw('"country"'),
 } as const
 
-function topBy(siteId: string, start: Date, end: Date, column: keyof typeof GROUP_COLUMNS, eventType: string, limit?: number) {
+function topBy(siteId: string, start: string, end: string, column: keyof typeof GROUP_COLUMNS, eventType: string, limit?: number) {
   const col = GROUP_COLUMNS[column]
   const take = limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty
   return prisma.$queryRaw<CountRow[]>`
     SELECT ${col} AS "key", COUNT(*) AS "count"
     FROM "AnalyticsEvent"
     WHERE "siteId" = ${siteId} AND "eventType" = ${eventType}
-      AND "timestamp" >= ${start} AND "timestamp" < ${end}
+      AND "timestamp" >= ${start}::timestamp AND "timestamp" < ${end}::timestamp
     GROUP BY ${col}
     ORDER BY "count" DESC, ${col} ASC NULLS FIRST
     ${take}
@@ -61,6 +60,11 @@ function topBy(siteId: string, start: Date, end: Date, column: keyof typeof GROU
  */
 export async function getSiteStats(siteId: string, days: StatsRange, now: Date = new Date()): Promise<SiteStats> {
   const { start, end } = statsWindow(days, now)
+  // Prisma's timestamp columns are UTC wall-clock values. Pass ISO text
+  // without an offset and cast explicitly; a timestamptz cast can apply the
+  // database session's timezone before comparison.
+  const utcStart = start.toISOString().slice(0, -1)
+  const utcEnd = end.toISOString().slice(0, -1)
 
   const [totalsRows, dailyRows, referrerRows, linkRows, deviceRows, countryRows, site] = await Promise.all([
     prisma.$queryRaw<{ views: bigint; visitors: bigint; clicks: bigint }[]>`
@@ -69,7 +73,7 @@ export async function getSiteStats(siteId: string, days: StatsRange, now: Date =
         COUNT(DISTINCT "visitorHash") FILTER (WHERE "eventType" = 'page_view') AS "visitors",
         COUNT(*) FILTER (WHERE "eventType" = 'link_click') AS "clicks"
       FROM "AnalyticsEvent"
-      WHERE "siteId" = ${siteId} AND "timestamp" >= ${start} AND "timestamp" < ${end}
+      WHERE "siteId" = ${siteId} AND "timestamp" >= ${utcStart}::timestamp AND "timestamp" < ${utcEnd}::timestamp
     `,
     prisma.$queryRaw<{ day: string; views: bigint; visitors: bigint; clicks: bigint }[]>`
       SELECT
@@ -78,13 +82,36 @@ export async function getSiteStats(siteId: string, days: StatsRange, now: Date =
         COUNT(DISTINCT "visitorHash") FILTER (WHERE "eventType" = 'page_view') AS "visitors",
         COUNT(*) FILTER (WHERE "eventType" = 'link_click') AS "clicks"
       FROM "AnalyticsEvent"
-      WHERE "siteId" = ${siteId} AND "timestamp" >= ${start} AND "timestamp" < ${end}
+      WHERE "siteId" = ${siteId} AND "timestamp" >= ${utcStart}::timestamp AND "timestamp" < ${utcEnd}::timestamp
       GROUP BY 1
     `,
-    topBy(siteId, start, end, "referrer", "page_view", TOP_LIMIT),
-    topBy(siteId, start, end, "linkId", "link_click", TOP_LIMIT),
-    topBy(siteId, start, end, "deviceType", "page_view"),
-    topBy(siteId, start, end, "country", "page_view", TOP_LIMIT),
+    // Normalize legacy URLs before grouping; raw paths, query strings,
+    // fragments and credentials never leave the database. Unexpected legacy
+    // formats are suppressed instead of being returned verbatim.
+    prisma.$queryRaw<CountRow[]>`
+      WITH normalized AS (
+        SELECT CASE
+          WHEN "referrer" IS NULL THEN NULL
+          ELSE COALESCE(
+            regexp_replace(
+              lower(substring(btrim("referrer") FROM '^(?:[Hh][Tt][Tt][Pp][Ss]?://)?([A-Za-z0-9-]+(?:[.][A-Za-z0-9-]+)+)(?::[0-9]+)?(?:[/?#].*)?$')),
+              '^www[.]', ''
+            ),
+            'Unknown'
+          ) END AS "key"
+        FROM "AnalyticsEvent"
+        WHERE "siteId" = ${siteId} AND "eventType" = 'page_view'
+          AND "timestamp" >= ${utcStart}::timestamp AND "timestamp" < ${utcEnd}::timestamp
+      )
+      SELECT "key", COUNT(*) AS "count"
+      FROM normalized
+      GROUP BY "key"
+      ORDER BY "count" DESC, "key" ASC NULLS FIRST
+      LIMIT ${TOP_LIMIT}
+    `,
+    topBy(siteId, utcStart, utcEnd, "linkId", "link_click", TOP_LIMIT),
+    topBy(siteId, utcStart, utcEnd, "deviceType", "page_view"),
+    topBy(siteId, utcStart, utcEnd, "country", "page_view", TOP_LIMIT),
     prisma.site.findUnique({ where: { id: siteId }, select: { publishedContent: true, content: true } }),
   ])
 
