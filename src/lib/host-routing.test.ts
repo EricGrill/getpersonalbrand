@@ -61,6 +61,27 @@ describe("resolveHost: app hosts", () => {
     expect(resolve("getpersonalbrand.com", "/s/_custom")).toEqual({ action: "notFound" })
   })
 
+  it("rewrites /site/<username>/opengraph-image to the share image route", () => {
+    expect(resolve("getpersonalbrand.com", "/site/alice/opengraph-image")).toEqual({
+      action: "rewrite",
+      pathname: "/s/alice/opengraph-image",
+    })
+    expect(resolve("localhost:3000", "/site/Alice/opengraph-image/", "HEAD")).toEqual({
+      action: "rewrite",
+      pathname: "/s/alice/opengraph-image",
+    })
+    expect(resolve("getpersonalbrand.com", "/site/alice/opengraph-image", "POST")).toEqual({
+      action: "notFound",
+    })
+    expect(resolve("getpersonalbrand.com", "/site/alice/twitter-image")).toEqual({ action: "next" })
+    expect(resolve("getpersonalbrand.com", "/site/alice/opengraph-image/x")).toEqual({
+      action: "next",
+    })
+    expect(resolve("getpersonalbrand.com", "/s/alice/opengraph-image")).toEqual({
+      action: "notFound",
+    })
+  })
+
   it("leaves other /site paths alone", () => {
     expect(resolve("getpersonalbrand.com", "/site")).toEqual({ action: "next" })
     expect(resolve("getpersonalbrand.com", "/site/alice/extra")).toEqual({ action: "next" })
@@ -93,6 +114,13 @@ describe("resolveHost: username subdomain", () => {
     expect(resolve(`${sub}.getpersonalbrand.com`, "/")).toEqual({ action: "notFound" })
   })
 
+  it("rewrites /opengraph-image to /s/<username>/opengraph-image", () => {
+    expect(resolve("alice.getpersonalbrand.com", "/opengraph-image")).toEqual({
+      action: "rewrite",
+      pathname: "/s/alice/opengraph-image",
+    })
+  })
+
   it("returns 404 for nested or invalid subdomains", () => {
     expect(resolve("a.b.getpersonalbrand.com", "/")).toEqual({ action: "notFound" })
     expect(resolve("-bad.getpersonalbrand.com", "/")).toEqual({ action: "notFound" })
@@ -108,6 +136,17 @@ describe("resolveHost: custom host", () => {
     expect(resolve("Alice-Smith.com:8443", "/")).toEqual({
       action: "rewrite",
       pathname: "/d/alice-smith.com",
+    })
+  })
+
+  it("rewrites /opengraph-image to /d/<host>/opengraph-image", () => {
+    expect(resolve("Alice-Smith.com", "/opengraph-image")).toEqual({
+      action: "rewrite",
+      pathname: "/d/alice-smith.com/opengraph-image",
+    })
+    expect(resolve("alice-smith.com", "/opengraph-image/", "HEAD")).toEqual({
+      action: "rewrite",
+      pathname: "/d/alice-smith.com/opengraph-image",
     })
   })
 })
@@ -129,9 +168,21 @@ describe.each([
     "/d/www.other-site.com",
     "/api/auth/session",
     "/api/sites/save",
+    "/api/auth/signin",
+    "/s/alice/opengraph-image",
+    "/d/other-site.com/opengraph-image",
+    "/site/alice/opengraph-image",
+    "/opengraph-image/extra",
+    "/twitter-image",
+    "/dashboard/opengraph-image",
   ])("returns 404 for %s", (pathname) => {
     expect(resolve(host, pathname)).toEqual({ action: "notFound" })
     expect(resolve(host, pathname, "POST")).toEqual({ action: "notFound" })
+  })
+
+  it("refuses non-read methods on /opengraph-image", () => {
+    expect(resolve(host, "/opengraph-image", "POST")).toEqual({ action: "notFound" })
+    expect(resolve(host, "/opengraph-image", "DELETE")).toEqual({ action: "notFound" })
   })
 
   it.each(["/_next/static/chunks/app.js", "/favicon.ico", "/images/avatar.png", "/robots.txt"])(
