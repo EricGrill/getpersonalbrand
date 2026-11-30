@@ -20,6 +20,13 @@ export interface HostRoutingOptions {
 // Public API routes a tenant site may call on its own host (docs/ARCHITECTURE.md contracts).
 const TENANT_POST_ROUTES = new Set(["/api/analytics/track", "/api/contact", "/api/reports"])
 
+// Generated share image of a published site (src/app/{s,d}/.../opengraph-image). Read-only.
+const SHARE_IMAGE_SEGMENT = "opengraph-image"
+
+function isReadMethod(method: string): boolean {
+  return method === "GET" || method === "HEAD"
+}
+
 export function normalizeHost(host: string): string {
   let value = host.trim().toLowerCase()
   if (value.startsWith("[")) {
@@ -60,20 +67,26 @@ function isInternalRoute(pathname: string): boolean {
   return /^\/(s|d)(\/|$)/.test(pathname)
 }
 
-function appHostDecision(pathname: string): HostDecision {
+function appHostDecision(pathname: string, method: string): HostDecision {
   if (isInternalRoute(pathname)) return { action: "notFound" }
 
-  const match = /^\/site\/([^/]+)\/?$/.exec(pathname)
+  const match = /^\/site\/([^/]+)(\/opengraph-image)?\/?$/.exec(pathname)
   if (match) {
     const username = decodeSegment(match[1])
     if (username === null) return { action: "notFound" }
-    return { action: "rewrite", pathname: `/s/${encodeURIComponent(username.toLowerCase())}` }
+    const base = `/s/${encodeURIComponent(username.toLowerCase())}`
+    if (!match[2]) return { action: "rewrite", pathname: base }
+    if (!isReadMethod(method)) return { action: "notFound" }
+    return { action: "rewrite", pathname: `${base}/${SHARE_IMAGE_SEGMENT}` }
   }
   return { action: "next" }
 }
 
 function tenantDecision(pathname: string, method: string, target: string): HostDecision {
   if (pathname === "/") return { action: "rewrite", pathname: target }
+  if (pathname.replace(/\/$/, "") === `/${SHARE_IMAGE_SEGMENT}` && isReadMethod(method)) {
+    return { action: "rewrite", pathname: `${target}/${SHARE_IMAGE_SEGMENT}` }
+  }
   // Check internal routes before static assets: /d/other.com has a dot in its last segment.
   if (isInternalRoute(pathname)) return { action: "notFound" }
   if (isStaticAsset(pathname)) return { action: "next" }
@@ -103,7 +116,7 @@ export function resolveHost(
     host.endsWith(".vercel.app") ||
     extraAppHosts.has(host)
   ) {
-    return appHostDecision(pathname)
+    return appHostDecision(pathname, method)
   }
 
   if (host === `app.${apex}`) return { action: "redirect", host: apex }
