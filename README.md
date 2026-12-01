@@ -71,6 +71,8 @@ Only `DATABASE_URL` and `NEXTAUTH_SECRET` are required by the server env parser.
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email delivery via Resend when configured. Without a key the helper logs a disabled-delivery notice and returns `{ sent: false }`. A key requires a sender address. |
 | `ADMIN_EMAILS`, `CRON_SECRET`, `ANALYTICS_SALT`, `TEST_DATABASE_URL` | Comma-separated admin emails; future cron protection and analytics hashing; optional isolated integration test database. |
 
+Analytics retention has **no scheduled job**. The guarded `GET /api/cron/prune-analytics` route is available for an explicitly approved manual operation; it returns 503 with no `CRON_SECRET` and 401 for an invalid authorization header. A manual run is destructive. Do not enable a schedule or run against production as part of a code release. Legacy referrer URLs are reduced to a host when read, without rewriting previously stored events.
+
 See [architecture decisions and cross-ticket contracts](docs/ARCHITECTURE.md).
 
 ### Shared helper behavior

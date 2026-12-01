@@ -5,10 +5,11 @@ interface RateLimitOptions {
   key: string
   limit: number
   windowSeconds: number
+  now?: Date
 }
 
 /** Fixed UTC windows shared by every app instance. Database failures propagate. */
-export async function rateLimit({ key, limit, windowSeconds }: RateLimitOptions) {
+export async function rateLimit({ key, limit, windowSeconds, now = new Date(Date.now()) }: RateLimitOptions) {
   if (!key || !Number.isSafeInteger(limit) || limit < 1 || limit > 2147483647) {
     throw new Error('Rate limit requires a key and a positive integer limit')
   }
@@ -17,10 +18,12 @@ export async function rateLimit({ key, limit, windowSeconds }: RateLimitOptions)
   }
 
   const windowMs = windowSeconds * 1000
-  const windowStart = new Date(Math.floor(Date.now() / windowMs) * windowMs)
+  // The column is timestamp without time zone: convert the bound instant
+  // to UTC wall-clock time without using PostgreSQL's session timezone.
+  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs)
   const [row] = await prisma.$queryRaw<{ count: number }[]>`
     INSERT INTO "RateLimit" ("key", "windowStart", "count")
-    VALUES (${key}, ${windowStart}, 1)
+    VALUES (${key}, ${windowStart}::timestamptz AT TIME ZONE 'UTC', 1)
     ON CONFLICT ("key", "windowStart")
     DO UPDATE SET "count" = "RateLimit"."count" + 1
     RETURNING "count"
