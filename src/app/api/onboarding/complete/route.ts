@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
-import { revalidatePath } from "next/cache"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { expirePublicSite } from "@/lib/public-site"
 import { rateLimit } from "@/lib/rate-limit"
 import { siteContentSchema } from "@/lib/validation/site-content"
 import { readJson, requestError } from "@/lib/validation/request"
@@ -27,8 +27,7 @@ export async function POST(req: Request) {
       create: { userId: session.user.id, ...data },
       update: data,
     })
-    revalidatePath(`/s/${session.user.username}`)
-    revalidatePath("/s/_custom")
+    await expirePublicSite({ userId: session.user.id })
     return NextResponse.json({ success: true })
   } catch (error) {
     return requestError(error, "Failed to complete onboarding. Please try again.")

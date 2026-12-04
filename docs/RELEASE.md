@@ -20,7 +20,8 @@ The site counts as shipped only when all three hold: protected `main` deployed t
 `.gitlab-ci.yml`:
 
 - `verify` (every branch and merge request): migrate an empty Postgres 16, then lint, typecheck, tests and build.
-- `production` (protected `main` pushes only, after `verify`): `scripts/deploy-production.sh`
+- `e2e` (every branch and merge request): Playwright browser smoke test of a production build on an empty Postgres 16. See [LAUNCH.md](LAUNCH.md) and `e2e/README.md`.
+- `production` (protected `main` pushes only, after `verify` and `e2e`): `scripts/deploy-production.sh`
   1. Refuses unless the branch is protected `main` of `eric/getpersonalbrand` and is still the tip of `main`.
   2. Writes the commit into `public/release.json`.
   3. `vercel deploy --prod`. Vercel builds with its own production env through `scripts/vercel-build.sh`, which runs `prisma migrate deploy` for production builds only. A failed migration fails the build, and the previous deployment keeps serving.

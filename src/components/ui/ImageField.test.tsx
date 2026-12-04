@@ -2,7 +2,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import type { ReactElement } from "react"
 import { ImageField } from "./ImageField"
+import { UploadsEnabledProvider } from "./uploads-context"
+
+function renderWithUploads(ui: ReactElement) {
+  return render(ui, { wrapper: ({ children }) => <UploadsEnabledProvider enabled>{children}</UploadsEnabledProvider> })
+}
 
 afterEach(() => {
   cleanup()
@@ -12,6 +18,13 @@ afterEach(() => {
 })
 
 describe("ImageField fallback when uploads are not configured", () => {
+  it("ignores Blob tokens in the client environment", () => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
+    vi.stubEnv("NEXT_PUBLIC_BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
+    render(<ImageField value={null} onChange={vi.fn()} label="Avatar" />)
+    expect(screen.getByLabelText("Avatar").getAttribute("type")).toBe("url")
+  })
+
   it("labels the input and previews an HTTPS image", () => {
     render(<ImageField value="https://example.com/photo.png" onChange={vi.fn()} label="Profile photo" />)
     expect(screen.getByLabelText("Profile photo").getAttribute("type")).toBe("url")
@@ -36,7 +49,6 @@ describe("ImageField fallback when uploads are not configured", () => {
 
 describe("ImageField when uploads are configured", () => {
   it("uploads a chosen file, shows progress, updates value, and allows removal", async () => {
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
 
     let resolveUpload!: (res: Response) => void
     const fetchMock = vi.fn().mockImplementation(
@@ -48,7 +60,7 @@ describe("ImageField when uploads are configured", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     const onChange = vi.fn()
-    const { rerender } = render(
+    const { rerender } = renderWithUploads(
       <ImageField value={null} onChange={onChange} label="Profile photo" />,
     )
 
@@ -105,7 +117,6 @@ describe("ImageField when uploads are configured", () => {
   })
 
   it("uploads a dropped file via drag and drop", async () => {
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -117,7 +128,7 @@ describe("ImageField when uploads are configured", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     const onChange = vi.fn()
-    render(<ImageField value={null} onChange={onChange} label="Portfolio image" />)
+    renderWithUploads(<ImageField value={null} onChange={onChange} label="Portfolio image" />)
 
     const dropzone = screen.getByTestId("image-dropzone")
     const file = new File([new Uint8Array([1, 2, 3])], "dropped.webp", {
@@ -136,11 +147,10 @@ describe("ImageField when uploads are configured", () => {
   })
 
   it("shows clear errors for too large, wrong type, and quota reached", async () => {
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
     const fetchMock = vi.fn()
     vi.stubGlobal("fetch", fetchMock)
 
-    render(<ImageField value={null} onChange={vi.fn()} label="Avatar" />)
+    renderWithUploads(<ImageField value={null} onChange={vi.fn()} label="Avatar" />)
     const input = screen.getByLabelText("Avatar")
 
     // 1. Too large (> 4 MB)

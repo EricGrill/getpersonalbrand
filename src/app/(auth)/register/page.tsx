@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { signIn } from "next-auth/react"
 import { GoogleSignIn } from "../_components/GoogleSignIn"
+import { siteUrl } from "@/lib/site-url"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -127,7 +128,7 @@ export default function RegisterPage() {
               <label htmlFor="username" className="block text-sm font-medium text-gray-700">
                 Username
               </label>
-              <div className="mt-1 flex rounded-md shadow-sm">
+              <div className="mt-1">
                 <input
                   id="username"
                   name="username"
@@ -136,14 +137,12 @@ export default function RegisterPage() {
                   value={formData.username}
                   onChange={handleChange}
                   placeholder="yourname"
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  className="block w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                 />
-                <span className="inline-flex items-center px-3 rounded-r-md border border-l-0 border-gray-300 bg-gray-50 text-gray-500 text-sm">
-                  .getpersonalbrand.com
-                </span>
               </div>
               <p className="mt-1 text-xs text-gray-500">
-                Lowercase letters, numbers, and hyphens only
+                Lowercase letters, numbers, and hyphens only. Your site will be at{" "}
+                <span className="break-all">{siteUrl(formData.username || "yourname").replace(/^https?:\/\//, "")}</span>
               </p>
             </div>
 

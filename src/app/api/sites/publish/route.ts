@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server"
-import { revalidatePath } from "next/cache"
 import { getServerSession } from "next-auth"
 import { z } from "zod"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { expirePublicSite } from "@/lib/public-site"
 import { rateLimit } from "@/lib/rate-limit"
 import { siteContentSchema } from "@/lib/validation/site-content"
 import { readJson, requestError } from "@/lib/validation/request"
@@ -36,8 +36,7 @@ export async function POST(req: Request) {
     } else {
       await prisma.site.update({ where: { userId: session.user.id }, data: { published: false } })
     }
-    revalidatePath(`/s/${session.user.username}`)
-    revalidatePath("/s/_custom")
+    await expirePublicSite({ userId: session.user.id })
     return NextResponse.json({ success: true, published })
   } catch (error) {
     return requestError(error, "Failed to update publication. Please try again.")

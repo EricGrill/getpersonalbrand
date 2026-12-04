@@ -12,6 +12,8 @@ vi.mock("next-auth", () => ({ getServerSession: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn() }))
 vi.mock("@/lib/vercel-domains", () => ({ domainsConfigured: vi.fn() }))
+vi.mock("@/lib/public-site", () => ({ expirePublicSite: vi.fn() }))
+vi.mock("@/lib/prisma", () => ({ prisma: { domain: { findFirst: vi.fn() } } }))
 vi.mock("@/lib/domains", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/domains")>()
   return { ...actual, addDomain: vi.fn(), verifyDomain: vi.fn(), releaseDomain: vi.fn() }

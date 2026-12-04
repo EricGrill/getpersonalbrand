@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getServerSession } from "next-auth"
-import { revalidatePath } from "next/cache"
+import { expirePublicSite } from "@/lib/public-site"
 import { prisma } from "@/lib/prisma"
 import { rateLimit } from "@/lib/rate-limit"
 import { createBlock, DEFAULT_THEME } from "@/types/blocks"
@@ -10,7 +10,7 @@ import { POST as publish } from "./publish/route"
 import { POST as onboard } from "../onboarding/complete/route"
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }))
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+vi.mock("@/lib/public-site", () => ({ expirePublicSite: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn() }))
 vi.mock("@/lib/prisma", () => ({ prisma: {
@@ -35,7 +35,7 @@ describe("draft and publication routes", () => {
     const response = await save(request(body))
     expect(response.status).toBe(200)
     expect(prisma.site.update).toHaveBeenCalledWith({ where: { userId: "owner" }, data: { content: body.blocks, theme: body.theme } })
-    expect(revalidatePath).not.toHaveBeenCalled()
+    expect(expirePublicSite).not.toHaveBeenCalled()
   })
 
   it("publishes the saved draft snapshot, not caller-supplied content", async () => {
@@ -45,16 +45,14 @@ describe("draft and publication routes", () => {
     expect(response.status).toBe(200)
     expect(prisma.site.findUnique).toHaveBeenCalledWith({ where: { userId: "owner" }, select: { content: true, theme: true } })
     expect(prisma.site.update).toHaveBeenCalledWith({ where: { userId: "owner" }, data: { published: true, publishedContent: draft.blocks, publishedTheme: draft.theme, publishedAt: expect.any(Date) } })
-    expect(revalidatePath).toHaveBeenCalledWith("/s/alice")
-    expect(revalidatePath).toHaveBeenCalledWith("/s/_custom")
+    expect(expirePublicSite).toHaveBeenCalledWith({ userId: "owner" })
   })
 
   it("unpublishes without destroying the snapshot, even with an invalid draft", async () => {
     vi.mocked(prisma.site.findUnique).mockResolvedValue({ content: "bad", theme: {} } as never)
     expect((await publish(request({ published: false }))).status).toBe(200)
     expect(prisma.site.update).toHaveBeenCalledWith({ where: { userId: "owner" }, data: { published: false } })
-    expect(revalidatePath).toHaveBeenCalledWith("/s/alice")
-    expect(revalidatePath).toHaveBeenCalledWith("/s/_custom")
+    expect(expirePublicSite).toHaveBeenCalledWith({ userId: "owner" })
   })
 
   it("refuses to publish invalid persisted draft content", async () => {
@@ -68,8 +66,7 @@ describe("draft and publication routes", () => {
     expect((await onboard(request(body))).status).toBe(200)
     const data = { content: body.blocks, theme: body.theme, publishedContent: body.blocks, publishedTheme: body.theme, publishedAt: expect.any(Date), published: true }
     expect(prisma.site.upsert).toHaveBeenCalledWith({ where: { userId: "owner" }, create: { userId: "owner", ...data }, update: data })
-    expect(revalidatePath).toHaveBeenCalledWith("/s/alice")
-    expect(revalidatePath).toHaveBeenCalledWith("/s/_custom")
+    expect(expirePublicSite).toHaveBeenCalledWith({ userId: "owner" })
   })
 
   it.each([["save", save, payload()], ["publish", publish, { published: true }], ["onboard", onboard, payload()]] as const)("%s rejects attempts to select another user's site", async (_, handler, body) => {

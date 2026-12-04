@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { uploadsConfigured } from "@/lib/uploads"
 import { EditorClient } from "./editor-client"
 import { Block, SiteTheme, DEFAULT_THEME } from "@/types/blocks"
 
@@ -31,6 +32,7 @@ export default async function EditorPage() {
       initialBlocks={blocks}
       initialTheme={theme}
       isPublished={user.site.published}
+      uploadsEnabled={uploadsConfigured()}
       initialPublishedBlocks={user.site.publishedContent as unknown as Block[] | null}
       initialPublishedTheme={user.site.publishedTheme as unknown as SiteTheme | null}
     />

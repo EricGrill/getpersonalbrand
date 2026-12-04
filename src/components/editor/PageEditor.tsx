@@ -11,6 +11,7 @@ import { BlockSidebar } from "./BlockSidebar"
 import { EditorCanvas } from "./EditorCanvas"
 import { ThemePanel } from "./ThemePanel"
 import { Save, Eye, Settings } from "lucide-react"
+import { siteUrl } from "@/lib/site-url"
 
 interface PageEditorProps {
   initialBlocks: Block[]
@@ -212,7 +213,7 @@ export function PageEditor({
       <header className="shrink-0 bg-white border-b border-gray-200 p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-semibold text-gray-900">Page Editor</h1>
-          <p className="text-xs text-gray-500 break-all">{username}.getpersonalbrand.com</p>
+          {username && <p className="text-xs text-gray-500 break-all">{siteUrl(username).replace(/^https?:\/\//, "")}</p>}
           <p role="status" aria-label="Draft save status" className="text-sm text-gray-600">{saving ? "Saving" : hasChanges ? "Unsaved changes" : "Saved"}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

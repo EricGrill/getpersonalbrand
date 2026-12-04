@@ -4,6 +4,7 @@ import { useCallback } from "react"
 import { PageEditor } from "@/components/editor"
 import { Block, SiteTheme } from "@/types/blocks"
 import { siteUrl } from "@/lib/site-url"
+import { UploadsEnabledProvider } from "@/components/ui/uploads-context"
 
 interface EditorClientProps {
   siteId: string
@@ -13,6 +14,7 @@ interface EditorClientProps {
   initialPublishedBlocks?: Block[] | null
   initialPublishedTheme?: SiteTheme | null
   isPublished: boolean
+  uploadsEnabled?: boolean
 }
 
 async function checkResponse(response: Response) {
@@ -23,7 +25,7 @@ async function checkResponse(response: Response) {
 }
 
 export function EditorClient({ username, initialBlocks, initialTheme,
-  initialPublishedBlocks, initialPublishedTheme, isPublished }: EditorClientProps) {
+  initialPublishedBlocks, initialPublishedTheme, isPublished, uploadsEnabled = false }: EditorClientProps) {
   const handleSave = useCallback(async (blocks: Block[], theme: SiteTheme) => {
     await checkResponse(await fetch("/api/sites/save", {
       method: "POST",
@@ -56,11 +58,13 @@ export function EditorClient({ username, initialBlocks, initialTheme,
 
   return (
     <div className="fixed inset-0 z-50">
+      <UploadsEnabledProvider enabled={uploadsEnabled}>
       <PageEditor initialBlocks={initialBlocks} initialTheme={initialTheme}
         initialPublishedBlocks={initialPublishedBlocks} initialPublishedTheme={initialPublishedTheme}
         isPublished={isPublished} onSave={handleSave} onPublish={handlePublish}
         onPreview={handlePreview} onDraftPreview={handleDraftPreview}
         username={username} />
+      </UploadsEnabledProvider>
     </div>
   )
 }

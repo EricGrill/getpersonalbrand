@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react"
 import { safeHref } from "@/lib/safe-url"
+import { useUploadsEnabled } from "./uploads-context"
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024
 const ALLOWED_MIME_TYPES = new Set([
@@ -46,12 +47,8 @@ export function ImageField({
   const href = safeHref(value ?? "")
   const preview = href && /^https?:/.test(href) ? href : null
 
-  const uploadsEnabled =
-    !fallbackToUrl &&
-    Boolean(
-      process.env.BLOB_READ_WRITE_TOKEN?.trim() ||
-        process.env.NEXT_PUBLIC_BLOB_READ_WRITE_TOKEN?.trim(),
-    )
+  const uploadsConfigured = useUploadsEnabled()
+  const uploadsEnabled = !fallbackToUrl && uploadsConfigured
 
   if (!uploadsEnabled) {
     return (

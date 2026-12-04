@@ -21,6 +21,7 @@ import {
   publicSiteDomainCacheTag,
   publicSiteUsernameCacheTag,
   revalidatePublicSite,
+  expirePublicSite,
   type PublicSiteData,
 } from "./public-site"
 
@@ -235,8 +236,22 @@ describe("public metadata and cache invalidation", () => {
   it("invalidates username, custom domain, and sitemap cache tags", () => {
     revalidatePublicSite("ada", ["ADA.EXAMPLE.COM."])
 
-    expect(revalidateTag).toHaveBeenCalledWith(publicSiteUsernameCacheTag("ada"), "max")
-    expect(revalidateTag).toHaveBeenCalledWith(publicSiteDomainCacheTag("ada.example.com"), "max")
-    expect(revalidateTag).toHaveBeenCalledWith(PUBLIC_SITEMAP_CACHE_TAG, "max")
+    expect(revalidateTag).toHaveBeenCalledWith(publicSiteUsernameCacheTag("ada"), { expire: 0 })
+    expect(revalidateTag).toHaveBeenCalledWith(publicSiteDomainCacheTag("ada.example.com"), { expire: 0 })
+    expect(revalidateTag).toHaveBeenCalledWith(PUBLIC_SITEMAP_CACHE_TAG, { expire: 0 })
+  })
+
+  it("expires every public copy of a site, including a just-removed domain", async () => {
+    prismaMock.site.findFirst.mockResolvedValueOnce({
+      user: { username: "ada" },
+      domains: [{ domain: "ada.example.com" }],
+    })
+    await expirePublicSite({ siteId: "site-1" }, ["old.example.com"])
+
+    expect(prismaMock.site.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "site-1" } }))
+    expect(revalidateTag).toHaveBeenCalledWith(publicSiteUsernameCacheTag("ada"), { expire: 0 })
+    expect(revalidateTag).toHaveBeenCalledWith(publicSiteDomainCacheTag("ada.example.com"), { expire: 0 })
+    expect(revalidateTag).toHaveBeenCalledWith(publicSiteDomainCacheTag("old.example.com"), { expire: 0 })
+    expect(revalidateTag).toHaveBeenCalledWith(PUBLIC_SITEMAP_CACHE_TAG, { expire: 0 })
   })
 })

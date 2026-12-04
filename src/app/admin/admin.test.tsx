@@ -7,6 +7,7 @@ import { POST as SUSPEND } from "@/app/api/admin/sites/[id]/suspend/route"
 import { POST as UNSUSPEND } from "@/app/api/admin/sites/[id]/unsuspend/route"
 import { POST as DISABLE } from "@/app/api/admin/users/[id]/disable/route"
 import { POST as RESOLVE } from "@/app/api/admin/reports/[id]/resolve/route"
+import { expirePublicSite } from "@/lib/public-site"
 
 type User = { id: string; email: string; username: string; emailVerified: Date | null; disabledAt: Date | null }
 type Site = { id: string; userId: string; published: boolean; suspendedAt: Date | null; suspendedReason: string | null; createdAt: Date }
@@ -38,6 +39,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/email", () => ({ emailConfigured: () => false, sendEmail: vi.fn() }))
+vi.mock("@/lib/public-site", () => ({ expirePublicSite: vi.fn() }))
 vi.mock("@/lib/prisma", () => {
   const siteView = (site: Site) => ({ ...site, user: db.users.find((u) => u.id === site.userId)! })
   const byId = <T extends { id: string }>(rows: T[], id: string) => rows.filter((row) => row.id === id)
@@ -211,6 +213,7 @@ describe("an admin", () => {
     const site = db.sites.find((s) => s.id === "site-alice")!
     expect(site.suspendedAt).toBeInstanceOf(Date)
     expect(site.suspendedReason).toBe("Phishing")
+    expect(expirePublicSite).toHaveBeenCalledWith({ siteId: "site-alice" })
     expect(await renderAdmin()).toContain("Suspended: Phishing")
 
     const lifted = await routes[1].call()

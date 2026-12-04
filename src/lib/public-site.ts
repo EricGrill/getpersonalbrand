@@ -118,12 +118,38 @@ export async function getPublicSiteByDomain(domain: string): Promise<PublicSiteD
   )()
 }
 
+// Expire at once (not stale-while-revalidate): publish, unpublish, suspend and disable must
+// show on the very next request, or a taken-down page is served one more time.
+const EXPIRE_NOW = { expire: 0 }
+
 export function revalidatePublicSite(username: string, domains: string[] = []): void {
-  revalidateTag(publicSiteUsernameCacheTag(username), "max")
+  revalidateTag(publicSiteUsernameCacheTag(username), EXPIRE_NOW)
   for (const domain of domains) {
-    revalidateTag(publicSiteDomainCacheTag(domain), "max")
+    revalidateTag(publicSiteDomainCacheTag(domain), EXPIRE_NOW)
   }
-  revalidateTag(PUBLIC_SITEMAP_CACHE_TAG, "max")
+  revalidateTag(PUBLIC_SITEMAP_CACHE_TAG, EXPIRE_NOW)
+}
+
+/**
+ * Expire every cached public copy of one site (its username page and all its custom domains).
+ * Call after any write that changes what the public sees. `extraDomains` covers domains that
+ * were just deleted and are no longer linked to the site.
+ */
+export async function expirePublicSite(
+  where: { siteId: string } | { userId: string },
+  extraDomains: string[] = [],
+): Promise<void> {
+  const site = await prisma.site.findFirst({
+    where: "siteId" in where ? { id: where.siteId } : { userId: where.userId },
+    select: { user: { select: { username: true } }, domains: { select: { domain: true } } },
+  })
+  const domains = [...(site?.domains.map((d) => d.domain) ?? []), ...extraDomains]
+  if (site) {
+    revalidatePublicSite(site.user.username, domains)
+    return
+  }
+  for (const domain of domains) revalidateTag(publicSiteDomainCacheTag(domain), EXPIRE_NOW)
+  revalidateTag(PUBLIC_SITEMAP_CACHE_TAG, EXPIRE_NOW)
 }
 
 export function getPublicSiteHero(site: PublicSiteData): {
