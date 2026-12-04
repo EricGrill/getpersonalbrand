@@ -166,7 +166,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28 lg:px-10">
+        <section id="three-sites-become-one" className="mx-auto max-w-7xl scroll-mt-8 px-5 py-20 sm:px-8 sm:py-28 lg:px-10">
           <div className="grid gap-8 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#6b8f3d]">Less patching together</p>
