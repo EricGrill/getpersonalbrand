@@ -39,12 +39,31 @@ function requireConfigured() {
 const STALE_CLAIM_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 async function getProviderState(domain: string) {
+  let project: ProjectDomain
   try {
-    const project = await getProjectDomain(domain)
+    project = await getProjectDomain(domain)
+  } catch (error) {
+    if (error instanceof VercelDomainError && error.status === 404) return null
+    if (error instanceof VercelDomainError) throw new DomainError(error.message, 502)
+    throw error
+  }
+  try {
     const config = await getDomainConfig(domain)
     return { project, config }
   } catch (error) {
-    if (error instanceof VercelDomainError && error.status === 404) return null
+    if (error instanceof VercelDomainError && error.status === 404 && !project.verified) {
+      return { project, config: null }
+    }
+    if (error instanceof VercelDomainError) throw new DomainError(error.message, 502)
+    throw error
+  }
+}
+
+async function resetProviderRegistration(domain: string) {
+  try {
+    await removeProjectDomain(domain)
+    return await addProjectDomain(domain)
+  } catch (error) {
     if (error instanceof VercelDomainError) throw new DomainError(error.message, 502)
     throw error
   }
@@ -63,9 +82,15 @@ async function reserveDomain(siteId: string, userId: string, domain: string) {
         projectId: process.env.VERCEL_PROJECT_ID!.trim(),
         teamId: process.env.VERCEL_TEAM_ID!.trim(),
       }
+      await tx.$queryRaw`SELECT "id" FROM "Domain" WHERE "domain" = ${domain} FOR UPDATE`
       const existing = await tx.domain.findUnique({ where: { domain } })
+      const lastActivityAt = existing ? Math.max(
+        existing.createdAt.getTime(),
+        existing.verifiedAt?.getTime() ?? 0,
+        existing.lastCheckedAt?.getTime() ?? 0,
+      ) : 0
       const expired = existing !== null && existing.status !== "verified" &&
-        claimedAt.getTime() - existing.createdAt.getTime() >= STALE_CLAIM_TTL_MS
+        claimedAt.getTime() - lastActivityAt >= STALE_CLAIM_TTL_MS
       if (existing && !expired) throw new DomainError("Domain already in use", 409)
       if (await tx.domain.count({ where: {
         siteId,
@@ -73,22 +98,33 @@ async function reserveDomain(siteId: string, userId: string, domain: string) {
       } }) >= 2) throw new DomainError("You can connect at most 2 domains per site", 409)
       if (existing) {
         const provider = await getProviderState(domain)
-        if (provider?.project.verified && !provider.config.misconfigured) {
+        if (provider?.project.verified) {
           const checkedAt = new Date()
-          const row = await tx.domain.update({
-            where: { id: existing.id, status: { not: "verified" }, createdAt: existing.createdAt },
+          const configured = provider.config?.misconfigured === false
+          await tx.domain.update({
+            where: {
+              id: existing.id, status: { not: "verified" }, createdAt: existing.createdAt,
+              verifiedAt: existing.verifiedAt, lastCheckedAt: existing.lastCheckedAt,
+            },
             data: {
-              status: "verified", verifiedAt: checkedAt, lastCheckedAt: checkedAt, lastError: null,
+              status: configured ? "verified" : "misconfigured",
+              verifiedAt: configured ? checkedAt : null,
+              lastCheckedAt: checkedAt,
+              lastError: configured ? null : "DNS is not configured correctly. Update the records below and check again.",
               verification: verificationData(provider.project, provider.config),
             },
           })
-          return { conflict: row }
+          return { conflict: true }
         }
+        const project = await resetProviderRegistration(domain)
         const row = await tx.domain.update({
-          where: { id: existing.id, status: { not: "verified" }, createdAt: existing.createdAt },
+          where: {
+            id: existing.id, status: { not: "verified" }, createdAt: existing.createdAt,
+            verifiedAt: existing.verifiedAt, lastCheckedAt: existing.lastCheckedAt,
+          },
           data: {
             siteId, createdAt: claimedAt, status: "pending_verification", verifiedAt: null,
-            lastCheckedAt: null, lastError: null, verification,
+            lastCheckedAt: null, lastError: null, verification: verificationData(project, null),
           },
         })
         return { row, adding: false }
@@ -195,7 +231,7 @@ export async function addDomain(siteId: string, userId: string, value: unknown) 
   const domain = normalizeDomain(value)
   const reservation = await reserveDomain(siteId, userId, domain)
   if ("conflict" in reservation) {
-    throw new DomainError("Domain already in use", 409, reservation.conflict)
+    throw new DomainError("Domain already in use", 409)
   }
   return syncDomain(reservation.row.id, userId, reservation.adding)
 }
