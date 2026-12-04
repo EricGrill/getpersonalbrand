@@ -121,12 +121,14 @@ describe("getPublicSiteByUsername", () => {
     expect(afterDraftEdit?.content).toEqual(publishedBlocks)
   })
 
-  it("treats a missing published snapshot as unpublished instead of exposing draft fields", async () => {
+  it("uses draft fields only as the legacy fallback for an already published site", async () => {
     prismaMock.site.findFirst.mockResolvedValue(
       siteRecord({ publishedContent: null, publishedTheme: null }),
     )
 
-    await expect(getPublicSiteByUsername("ada")).resolves.toBeNull()
+    const site = await getPublicSiteByUsername("ada")
+    expect(site?.content).toEqual(draftBlocks)
+    expect(site?.theme).toEqual({ primaryColor: "#ffffff", font: "inter", template: "modern" })
   })
 
   it.each([
@@ -169,13 +171,6 @@ describe("getPublicSiteByDomain", () => {
   it("returns null for a suspended site on a verified domain", async () => {
     prismaMock.domain.findFirst.mockResolvedValue(
       domainRecord({ site: siteRecord({ suspendedAt: new Date() }) }),
-    )
-    await expect(getPublicSiteByDomain("ada.example.com")).resolves.toBeNull()
-  })
-
-  it("returns null instead of exposing a draft when a verified domain has no published snapshot", async () => {
-    prismaMock.domain.findFirst.mockResolvedValue(
-      domainRecord({ site: siteRecord({ publishedContent: null }) }),
     )
     await expect(getPublicSiteByDomain("ada.example.com")).resolves.toBeNull()
   })

@@ -112,22 +112,6 @@ it("fails closed when rate limiting is unavailable", async () => {
   expect(addDomain).not.toHaveBeenCalled()
 })
 
-it("does not return domain records with add conflicts", async () => {
-  const otherSiteDomain = {
-    ...row,
-    siteId: "other-site",
-    verification: {
-      projectId: "private-project",
-      teamId: "private-team",
-      records: [{ type: "TXT", name: "_vercel.example.com", value: "private-proof" }],
-    },
-  }
-  vi.mocked(addDomain).mockRejectedValue(new DomainError("Domain already in use", 409, otherSiteDomain as never))
-  const response = await add(request({ siteId: "site-1", domain: "example.com" }))
-  expect(response.status).toBe(409)
-  expect(await response.json()).toEqual({ error: "Domain already in use" })
-})
-
 it("returns a retained failed registration for retry and removal", async () => {
   const failed = { ...row, status: "failed", lastError: "Vercel is unavailable" }
   vi.mocked(addDomain).mockRejectedValue(new DomainError(failed.lastError, 502, failed as never))

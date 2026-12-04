@@ -20,12 +20,7 @@ export async function POST(req: Request) {
     const domain = await addDomain(body.data.siteId, session.user.id, body.data.domain)
     return NextResponse.json({ domain })
   } catch (error) {
-    if (error instanceof DomainError) {
-      const body = error.status === 409 || !error.domain
-        ? { error: error.message }
-        : { error: error.message, domain: error.domain }
-      return NextResponse.json(body, { status: error.status })
-    }
+    if (error instanceof DomainError) return NextResponse.json({ error: error.message, domain: error.domain }, { status: error.status })
     return NextResponse.json({ error: "Failed to add domain. Please check again." }, { status: 500 })
   }
 }
