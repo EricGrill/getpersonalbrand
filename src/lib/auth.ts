@@ -71,10 +71,10 @@ export const authOptions: NextAuthOptions = {
 
       const passwordChangedAt = currentUser.passwordChangedAt?.getTime()
       if (user) {
-        token.passwordChangedAt = passwordChangedAt
+        token.passwordChangedAt = passwordChangedAt ?? 0
       } else if (passwordChangedAt !== undefined) {
-        const passwordBaseline = token.passwordChangedAt ?? (typeof token.iat === "number" ? token.iat * 1000 : 0)
-        if (passwordChangedAt > passwordBaseline) return {}
+        const passwordBaseline = token.passwordChangedAt
+        if (passwordBaseline === undefined || passwordChangedAt > passwordBaseline) return {}
       }
 
       token.activeCheckedAt = now

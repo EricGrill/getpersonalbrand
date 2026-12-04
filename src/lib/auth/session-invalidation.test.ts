@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { getServerSession } from "next-auth"
+import { getServerSession, type Session } from "next-auth"
+import { decode, encode } from "next-auth/jwt"
 import type { JWT } from "next-auth/jwt"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
@@ -40,6 +41,19 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+async function readEncodedSession() {
+  const secret = "session-invalidation-test-secret"
+  const encoded = await encode({ token, secret })
+  const decoded = await decode({ token: encoded, secret })
+  if (!decoded) throw new Error("Failed to decode session token")
+  token = await authOptions.callbacks!.jwt!({ token: decoded } as never)
+  const session = await authOptions.callbacks!.session!({
+    token,
+    session: { user: {}, expires: "2099-01-01" },
+  } as never)
+  return session as Session
+}
+
 describe("existing session invalidation", () => {
   it("returns 401 from site save and redirects the app after its owner is disabled", async () => {
     const activeSession = await getServerSession(authOptions)
@@ -61,6 +75,23 @@ describe("existing session invalidation", () => {
 
     const response = await save(new Request("http://localhost/api/sites/save", { method: "POST", body: "{}" }))
     expect(response.status).toBe(401)
+  })
+
+  it("rejects a reset session after a cached request refreshes its issued-at time", async () => {
+    token = await authOptions.callbacks!.jwt!({
+      token: {},
+      user: { id: "user-1", username: "alice" },
+    } as never)
+    expect((await readEncodedSession())?.user.id).toBe("user-1")
+
+    vi.advanceTimersByTime(1000)
+    currentUser.passwordChangedAt = new Date()
+    vi.advanceTimersByTime(9000)
+    expect((await readEncodedSession())?.user.id).toBe("user-1")
+    expect(token.iat).toBe(Math.floor(Date.now() / 1000))
+
+    vi.advanceTimersByTime(60_000)
+    expect((await readEncodedSession())?.user.id).toBeUndefined()
   })
 
   it("caches active checks for one minute and permits sign-in after a password reset", async () => {
