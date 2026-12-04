@@ -19,6 +19,12 @@ describe("link in bio vs personal website article", () => {
     expect(screen.getByRole("link", { name: "your links, about page, and portfolio" }).getAttribute("href")).toBe("/#three-sites-become-one")
   })
 
+  it("renders apostrophes in the work examples instead of HTML entities", () => {
+    render(<ArticlePage />)
+
+    expect(screen.getByText("A designer's projects, a photographer's images, a writer's clips, and a consultant's case studies all need more than a row of buttons.")).toBeTruthy()
+  })
+
   it("includes the counterpoint and search metadata", () => {
     render(<ArticlePage />)
 

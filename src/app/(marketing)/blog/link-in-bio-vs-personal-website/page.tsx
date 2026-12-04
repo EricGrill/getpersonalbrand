@@ -87,7 +87,7 @@ const questions = [
     number: "02",
     question: "Do you have work people need to see?",
     context:
-      "A designer&apos;s projects, a photographer&apos;s images, a writer&apos;s clips, and a consultant&apos;s case studies all need more than a row of buttons.",
+      "A designer's projects, a photographer's images, a writer's clips, and a consultant's case studies all need more than a row of buttons.",
     linkPage: "No, visitors only need a shop, a latest post, or a booking link: keep the path short.",
     website: "Yes, the work helps people decide: put selected projects and useful details on your site.",
   },
