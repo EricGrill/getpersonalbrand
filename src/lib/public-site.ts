@@ -9,8 +9,6 @@ export const PUBLIC_SITEMAP_CACHE_TAG = "public-sitemap"
 
 const publicSiteSelect = {
   id: true,
-  content: true,
-  theme: true,
   published: true,
   publishedContent: true,
   publishedTheme: true,
@@ -40,19 +38,16 @@ export interface PublicSiteData {
 }
 
 function toPublicSite(site: PublicSiteRecord, domain?: string): PublicSiteData | null {
-  if (!site.published || site.suspendedAt || site.user.disabledAt) {
+  if (!site.published || site.publishedContent === null || site.suspendedAt || site.user.disabledAt) {
     return null
   }
-
-  const snapshotContent = site.publishedContent ?? site.content
-  const snapshotTheme = site.publishedTheme ?? site.theme
 
   return {
     id: site.id,
     username: site.user.username,
     name: site.user.name,
-    content: Array.isArray(snapshotContent) ? (snapshotContent as unknown as Block[]) : [],
-    theme: (snapshotTheme as unknown as SiteTheme | null) || DEFAULT_THEME,
+    content: Array.isArray(site.publishedContent) ? (site.publishedContent as unknown as Block[]) : [],
+    theme: (site.publishedTheme as unknown as SiteTheme | null) || DEFAULT_THEME,
     createdAt: site.createdAt.toISOString(),
     publishedAt: site.publishedAt?.toISOString() ?? null,
     ...(domain ? { domain } : {}),

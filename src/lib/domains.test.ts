@@ -202,11 +202,32 @@ describe("domain lifecycle", () => {
     expect(addProjectDomain).toHaveBeenCalledWith("example.com")
   })
 
-  it("rejects a domain held by another site before calling Vercel", async () => {
-    seed({ siteId: "other-site" })
+  it("rejects a verified domain held by another site before calling Vercel", async () => {
+    seed({
+      siteId: "other-site", status: "verified", verifiedAt: new Date(),
+      createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+    })
     await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
     expect(addProjectDomain).not.toHaveBeenCalled()
     expect(db.domain.create).not.toHaveBeenCalled()
+  })
+
+  it("rejects an unexpired pending claim held by another site", async () => {
+    seed({ siteId: "other-site", createdAt: new Date() })
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
+    expect(getProjectDomain).not.toHaveBeenCalled()
+    expect(db.domain.update).not.toHaveBeenCalled()
+  })
+
+  it("reassigns an expired pending claim and rechecks its provider registration", async () => {
+    seed({ siteId: "other-site", createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000 - 1) })
+    const result = await addDomain("site-1", "user-1", "example.com")
+
+    expect(result).toMatchObject({ id: "domain-1", siteId: "site-1", status: "verified" })
+    expect(db.domain.create).not.toHaveBeenCalled()
+    expect(addProjectDomain).not.toHaveBeenCalled()
+    expect(getProjectDomain).toHaveBeenCalledWith("example.com")
+    expect(verifyProjectDomain).toHaveBeenCalledWith("example.com")
   })
 
   it("rejects a third domain including pending and failed reservations", async () => {
@@ -221,6 +242,13 @@ describe("domain lifecycle", () => {
     db.domain.create.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("duplicate", { code: "P2002", clientVersion: "5.22.0" }))
     await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
     expect(addProjectDomain).not.toHaveBeenCalled()
+  })
+
+  it("maps a competing expired-claim reassignment to a conflict", async () => {
+    seed({ siteId: "other-site", createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) })
+    db.domain.update.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("stale claim", { code: "P2025", clientVersion: "5.22.0" }))
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
+    expect(getProjectDomain).not.toHaveBeenCalled()
   })
 
   it("rejects adding to a site the user does not own", async () => {
