@@ -64,8 +64,8 @@ beforeEach(() => {
     const row = where.id ? rows.get(where.id) : [...rows.values()].find((row) => row.domain === where.domain)
     return row ? { ...row, site: { userId: "user-1" } } : null
   })
-  db.domain.count.mockImplementation(async ({ where }: { where: { siteId: string } }) =>
-    [...rows.values()].filter((row) => row.siteId === where.siteId).length)
+  db.domain.count.mockImplementation(async ({ where }: { where: { siteId: string; id?: { not: string } } }) =>
+    [...rows.values()].filter((row) => row.siteId === where.siteId && row.id !== where.id?.not).length)
   db.domain.create.mockImplementation(async ({ data }: { data: Partial<Domain> }) => seed(data))
   db.domain.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: Partial<Domain> }) => {
     const row = { ...rows.get(where.id)!, ...data }
@@ -202,11 +202,107 @@ describe("domain lifecycle", () => {
     expect(addProjectDomain).toHaveBeenCalledWith("example.com")
   })
 
-  it("rejects a domain held by another site before calling Vercel", async () => {
-    seed({ siteId: "other-site" })
+  it("rejects a verified domain held by another site before calling Vercel", async () => {
+    seed({
+      siteId: "other-site", status: "verified", verifiedAt: new Date(),
+      createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+    })
     await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
     expect(addProjectDomain).not.toHaveBeenCalled()
     expect(db.domain.create).not.toHaveBeenCalled()
+  })
+
+  it("rejects an unexpired pending claim held by another site without returning its record", async () => {
+    seed({ siteId: "other-site", createdAt: new Date() })
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use", domain: undefined })
+    expect(getProjectDomain).not.toHaveBeenCalled()
+    expect(db.domain.update).not.toHaveBeenCalled()
+  })
+
+  it.each(["verifiedAt", "lastCheckedAt"] as const)("measures claim expiry from recent %s activity", async (activity) => {
+    seed({
+      siteId: "other-site", status: "failed",
+      createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+      [activity]: new Date(),
+    })
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, domain: undefined })
+    expect(getProjectDomain).not.toHaveBeenCalled()
+    expect(removeProjectDomain).not.toHaveBeenCalled()
+    expect(rows.get("domain-1")?.siteId).toBe("other-site")
+  })
+
+  it.each(["pending_verification", "misconfigured", "failed"])("reassigns an expired %s claim only after resetting unverified provider ownership", async (status) => {
+    seed({ siteId: "other-site", status, createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000 - 1) })
+    vi.mocked(getProjectDomain).mockResolvedValue(project)
+    vi.mocked(getDomainConfig).mockResolvedValue({ ...config, misconfigured: true })
+    const result = await addDomain("site-1", "user-1", "example.com")
+
+    expect(result).toMatchObject({ id: "domain-1", siteId: "site-1", status: "misconfigured" })
+    expect(db.domain.create).not.toHaveBeenCalled()
+    expect(removeProjectDomain).toHaveBeenCalledExactlyOnceWith("example.com")
+    expect(addProjectDomain).toHaveBeenCalledExactlyOnceWith("example.com")
+    expect(vi.mocked(removeProjectDomain).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(addProjectDomain).mock.invocationCallOrder[0])
+    expect(getProjectDomain).toHaveBeenCalledTimes(2)
+    expect(getDomainConfig).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps an expired claim with working DNS on its original site without exposing its record", async () => {
+    seed({ siteId: "other-site", createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) })
+    vi.mocked(getProjectDomain).mockResolvedValue({ ...project, verified: true })
+
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({
+      status: 409,
+      domain: undefined,
+    })
+    expect(rows.get("domain-1")).toMatchObject({ siteId: "other-site", status: "verified", verifiedAt: expect.any(Date) })
+    expect(db.domain.update).toHaveBeenCalledTimes(1)
+    expect(addProjectDomain).not.toHaveBeenCalled()
+    expect(removeProjectDomain).not.toHaveBeenCalled()
+    expect(verifyProjectDomain).not.toHaveBeenCalled()
+  })
+
+  it("never transfers an expired claim while Vercel reports ownership verified, even with stale DNS", async () => {
+    seed({ siteId: "other-site", status: "failed", createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) })
+    vi.mocked(getProjectDomain).mockResolvedValue({ ...project, verified: true })
+    vi.mocked(getDomainConfig).mockResolvedValue({ ...config, misconfigured: true })
+
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, domain: undefined })
+    expect(rows.get("domain-1")).toMatchObject({ siteId: "other-site", status: "misconfigured", lastCheckedAt: expect.any(Date) })
+    expect(removeProjectDomain).not.toHaveBeenCalled()
+    expect(addProjectDomain).not.toHaveBeenCalled()
+  })
+
+  it("fails closed when provider ownership is verified but its DNS configuration cannot be read", async () => {
+    seed({ siteId: "other-site", status: "failed", createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) })
+    vi.mocked(getProjectDomain).mockResolvedValue({ ...project, verified: true })
+    vi.mocked(getDomainConfig).mockRejectedValue(new VercelDomainError(404, "not_found"))
+
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 502, domain: undefined })
+    expect(rows.get("domain-1")?.siteId).toBe("other-site")
+    expect(removeProjectDomain).not.toHaveBeenCalled()
+    expect(addProjectDomain).not.toHaveBeenCalled()
+  })
+
+  it("does not move a claim when its replacement provider registration fails", async () => {
+    seed({ siteId: "other-site", createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) })
+    vi.mocked(getProjectDomain).mockResolvedValue(project)
+    vi.mocked(addProjectDomain).mockRejectedValue(new VercelDomainError(503, "unavailable"))
+
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 502, domain: undefined })
+    expect(removeProjectDomain).toHaveBeenCalledExactlyOnceWith("example.com")
+    expect(rows.get("domain-1")?.siteId).toBe("other-site")
+    expect(db.domain.update).not.toHaveBeenCalled()
+  })
+
+  it("does not count a site's own expired claim against its domain limit", async () => {
+    seed({ status: "misconfigured", createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) })
+    seed({ id: "domain-2", domain: "second.example" })
+    vi.mocked(getProjectDomain).mockResolvedValue(project)
+    vi.mocked(getDomainConfig).mockResolvedValue({ ...config, misconfigured: true })
+
+    await expect(addDomain("site-1", "user-1", "example.com")).resolves.toMatchObject({ status: "misconfigured" })
+    expect(db.domain.count).toHaveBeenCalledWith({ where: { siteId: "site-1", id: { not: "domain-1" } } })
+    expect(rows.size).toBe(2)
   })
 
   it("rejects a third domain including pending and failed reservations", async () => {
@@ -221,6 +317,13 @@ describe("domain lifecycle", () => {
     db.domain.create.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("duplicate", { code: "P2002", clientVersion: "5.22.0" }))
     await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
     expect(addProjectDomain).not.toHaveBeenCalled()
+  })
+
+  it("maps a competing expired-claim reassignment to a conflict", async () => {
+    seed({ siteId: "other-site", createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) })
+    db.domain.update.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("stale claim", { code: "P2025", clientVersion: "5.22.0" }))
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
+    expect(getProjectDomain).toHaveBeenCalledWith("example.com")
   })
 
   it("rejects adding to a site the user does not own", async () => {
