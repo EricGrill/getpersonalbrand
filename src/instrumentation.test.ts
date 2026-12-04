@@ -18,6 +18,16 @@ describe("instrumentation", () => {
     expect(() => register()).toThrow("NEXT_PUBLIC_APP_DOMAIN must be a bare host")
   })
 
+  it("accepts blank public settings when the Node runtime starts", () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs")
+    vi.stubEnv("DATABASE_URL", required.DATABASE_URL)
+    vi.stubEnv("NEXTAUTH_SECRET", required.NEXTAUTH_SECRET)
+    vi.stubEnv("NEXT_PUBLIC_APP_DOMAIN", "")
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL_MODE", "")
+
+    expect(() => register()).not.toThrow()
+  })
+
   it("does not validate server-only settings in the Edge runtime", () => {
     vi.stubEnv("NEXT_RUNTIME", "edge")
     vi.stubEnv("DATABASE_URL", "")

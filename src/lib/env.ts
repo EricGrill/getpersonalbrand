@@ -21,8 +21,14 @@ export const envSchema = z.object({
     (value) => value === "" ? undefined : value,
     z.string().url().optional(),
   ),
-  NEXT_PUBLIC_APP_DOMAIN: appHost.default("getpersonalbrand.com"),
-  NEXT_PUBLIC_SITE_URL_MODE: z.enum(["path", "subdomain"]).default("path"),
+  NEXT_PUBLIC_APP_DOMAIN: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    appHost.default("getpersonalbrand.com"),
+  ),
+  NEXT_PUBLIC_SITE_URL_MODE: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.enum(["path", "subdomain"]).default("path"),
+  ),
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   VERCEL_TOKEN: optionalString,

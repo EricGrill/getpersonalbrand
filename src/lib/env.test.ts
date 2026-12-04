@@ -17,6 +17,16 @@ describe("environment", () => {
     expect(env.RESEND_API_KEY).toBeUndefined()
   })
 
+  it("treats blank public settings as unset", () => {
+    const env = parseEnv({
+      ...required,
+      NEXT_PUBLIC_APP_DOMAIN: "",
+      NEXT_PUBLIC_SITE_URL_MODE: "",
+    })
+    expect(env.NEXT_PUBLIC_APP_DOMAIN).toBe("getpersonalbrand.com")
+    expect(env.NEXT_PUBLIC_SITE_URL_MODE).toBe("path")
+  })
+
   it("requires database and auth settings when explicitly parsed", () => {
     expect(() => parseEnv({})).toThrow()
     expect(() => parseEnv({ ...required, DATABASE_URL: "invalid" })).toThrow()
