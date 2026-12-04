@@ -52,7 +52,32 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id
         token.username = user.username
+        delete token.activeCheckedAt
+        delete token.passwordChangedAt
       }
+
+      if (!token.id) return {}
+
+      const now = Date.now()
+      if (!user && token.activeCheckedAt !== undefined && now >= token.activeCheckedAt && now - token.activeCheckedAt < 60_000) {
+        return token
+      }
+
+      const currentUser = await prisma.user.findUnique({
+        where: { id: token.id },
+        select: { disabledAt: true, passwordChangedAt: true },
+      })
+      if (!currentUser || currentUser.disabledAt) return {}
+
+      const passwordChangedAt = currentUser.passwordChangedAt?.getTime()
+      if (user) {
+        token.passwordChangedAt = passwordChangedAt
+      } else if (passwordChangedAt !== undefined) {
+        const passwordBaseline = token.passwordChangedAt ?? (typeof token.iat === "number" ? token.iat * 1000 : 0)
+        if (passwordChangedAt > passwordBaseline) return {}
+      }
+
+      token.activeCheckedAt = now
       return token
     },
     async session({ session, token }) {

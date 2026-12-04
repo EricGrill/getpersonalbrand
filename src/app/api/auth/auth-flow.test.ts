@@ -230,6 +230,9 @@ describe("password recovery", () => {
     expect((await reset(request("reset-password", { token, password: "another-password" }))).status).toBe(400)
     expect(prisma.$transaction).toHaveBeenCalledTimes(2)
     expect(prisma.user.update).toHaveBeenCalledTimes(1)
+    expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ passwordChangedAt: new Date() }),
+    }))
   })
 
   it("rejects expired tokens, including the exact expiry instant", async () => {

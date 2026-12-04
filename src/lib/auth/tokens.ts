@@ -61,7 +61,7 @@ export async function resetPassword(token: string, password: string): Promise<bo
     })
     if (claimed.count !== 1) return false
     const record = await tx.passwordResetToken.findUniqueOrThrow({ where: { tokenHash } })
-    await tx.user.update({ where: { id: record.userId }, data: { passwordHash } })
+    await tx.user.update({ where: { id: record.userId }, data: { passwordHash, passwordChangedAt: now } })
     return true
   })
 }

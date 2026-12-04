@@ -24,7 +24,7 @@ export async function MarketingHeader() {
           </span>
         </Link>
         <nav className="flex items-center gap-2 sm:gap-5" aria-label="Main navigation">
-          {session ? (
+          {session?.user?.id ? (
             <Link
               href="/dashboard"
               className="inline-flex items-center gap-2 rounded-full bg-[#173f35] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#24594b]"
