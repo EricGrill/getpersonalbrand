@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next"
 import { unstable_cache } from "next/cache"
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import {
   PUBLIC_SITEMAP_CACHE_TAG,
@@ -15,6 +16,7 @@ const getSitemapSites = unstable_cache(
     prisma.site.findMany({
       where: {
         published: true,
+        publishedContent: { not: Prisma.DbNull },
         suspendedAt: null,
         user: { is: { disabledAt: null } },
       },
