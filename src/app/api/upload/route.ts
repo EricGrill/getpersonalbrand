@@ -1,3 +1,4 @@
+import { BlobError } from "@vercel/blob"
 import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
@@ -128,6 +129,13 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: error.message, code: error.code },
         { status: error.status },
+      )
+    }
+    if (error instanceof BlobError) {
+      console.error("Upload storage error:", error.message)
+      return NextResponse.json(
+        { error: "Image storage could not complete the upload. Check the Blob configuration.", code: "BLOB_ERROR" },
+        { status: 502 },
       )
     }
     console.error("Upload error:", error)

@@ -39,7 +39,8 @@ Nothing rolls back automatically. To roll back, promote the previous deployment 
 
 ## Not configured (features stay off until set)
 
-- `BLOB_READ_WRITE_TOKEN`: image uploads. Vercel Blob is usage-billed on Pro, so it was left off under the free-tier rule.
+- `BLOB_READ_WRITE_TOKEN`: image uploads. Vercel Blob is usage-billed on Pro, so it was left off under the free-tier rule. Blob service failures return 502 rather than a generic upload error.
+- `CRON_SECRET`: required for the daily analytics and rate-limit pruning schedule in `vercel.json`. The owner must set this in Vercel before deployment. Until then, scheduled calls return 503 and delete nothing.
 - `VERCEL_TOKEN` / `VERCEL_PROJECT_ID` / `VERCEL_TEAM_ID` in the **app** runtime: custom domains for users. Needs a project-scoped token.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google sign-in.
 - `ADMIN_EMAILS`: admin review queue. Set to the owner's address in Vercel.

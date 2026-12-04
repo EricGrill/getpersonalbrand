@@ -27,6 +27,21 @@ describe("environment", () => {
     expect(() => parseEnv({ ...required, NEXT_PUBLIC_SITE_URL_MODE: "other" })).toThrow()
   })
 
+  it("requires a valid auth URL and a bare app host", () => {
+    expect(() => parseEnv({ ...required, NEXTAUTH_URL: "not-a-url" })).toThrow()
+    for (const host of [
+      "https://getpersonalbrand.com",
+      "getpersonalbrand.com/path",
+      "user@getpersonalbrand.com",
+      "getpersonalbrand.com?query=value",
+    ]) {
+      expect(() => parseEnv({ ...required, NEXT_PUBLIC_APP_DOMAIN: host })).toThrow(
+        "NEXT_PUBLIC_APP_DOMAIN must be a bare host",
+      )
+    }
+    expect(parseEnv({ ...required, NEXT_PUBLIC_APP_DOMAIN: "localhost:3000" }).NEXT_PUBLIC_APP_DOMAIN).toBe("localhost:3000")
+  })
+
   it("normalizes the admin email list and blank optional values", () => {
     const env = parseEnv({
       ...required,

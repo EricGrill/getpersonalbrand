@@ -15,7 +15,7 @@ export function analyticsCutoff(now: Date = new Date()): Date {
   return cutoff
 }
 
-/** Manual requests require `Authorization: Bearer $CRON_SECRET`. Without a secret the route is disabled. */
+/** Scheduled and manual requests require `Authorization: Bearer $CRON_SECRET`. Without a secret the route is disabled. */
 export function cronAuthorized(authorization: string | null, secret: string | undefined): boolean {
   if (!secret) return false
   const expected = Buffer.from(`Bearer ${secret}`)

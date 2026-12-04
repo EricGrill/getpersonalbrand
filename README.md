@@ -61,7 +61,7 @@ The baseline creates the complete schema on an empty database. It must not be bl
 
 ### Environment variables
 
-Only `DATABASE_URL` and `NEXTAUTH_SECRET` are required by the server env parser. Call `getEnv()` from `src/lib/env.ts` at runtime to validate them; merely importing the module does not validate env or block builds. Empty optional values are treated as unset.
+Only `DATABASE_URL` and `NEXTAUTH_SECRET` are required by the server env parser. `src/instrumentation.ts` validates the environment once when the Node runtime starts, including the optional `NEXTAUTH_URL` when set. `NEXT_PUBLIC_APP_DOMAIN` must be a bare host such as `getpersonalbrand.com` or `localhost:3000`, without a scheme, path, query, fragment, or credentials. Empty optional values are treated as unset.
 
 | Optional variables | Purpose and fallback |
 | --- | --- |
@@ -69,9 +69,9 @@ Only `DATABASE_URL` and `NEXTAUTH_SECRET` are required by the server env parser.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Enable Google OAuth when both are configured. |
 | `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `BLOB_READ_WRITE_TOKEN` | Future custom-domain and image-upload integrations. No provisioning is performed by setup. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email delivery via Resend when configured. Without a key the helper logs a disabled-delivery notice and returns `{ sent: false }`. A key requires a sender address. |
-| `ADMIN_EMAILS`, `CRON_SECRET`, `ANALYTICS_SALT`, `TEST_DATABASE_URL` | Comma-separated admin emails; future cron protection and analytics hashing; optional isolated integration test database. |
+| `ADMIN_EMAILS`, `CRON_SECRET`, `ANALYTICS_SALT`, `TEST_DATABASE_URL` | Comma-separated admin emails; scheduled pruning authorization and analytics hashing; optional isolated integration test database. |
 
-Analytics retention has **no scheduled job**. The guarded `GET /api/cron/prune-analytics` route is available for an explicitly approved manual operation; it returns 503 with no `CRON_SECRET` and 401 for an invalid authorization header. A manual run is destructive. Do not enable a schedule or run against production as part of a code release. Legacy referrer URLs are reduced to a host when read, without rewriting previously stored events.
+Vercel runs the guarded `GET /api/cron/prune-analytics` route daily at 03:00 UTC. It deletes analytics events older than 13 months and rate-limit windows older than 48 hours. Vercel supplies `Authorization: Bearer $CRON_SECRET` automatically. Set `CRON_SECRET` in Vercel before deploying the schedule; without it the route returns 503 and deletes nothing, and an invalid authorization header returns 401. Manual runs remain available with the same authorization and are destructive. Legacy referrer URLs are reduced to a host when read, without rewriting previously stored events.
 
 See [architecture decisions and cross-ticket contracts](docs/ARCHITECTURE.md).
 
@@ -79,7 +79,7 @@ See [architecture decisions and cross-ticket contracts](docs/ARCHITECTURE.md).
 
 `appUrl`, `siteUrl` and `siteHost` use only public configuration and can be imported by client components. `siteHost` returns the app host in path mode and the username subdomain host in subdomain mode. Normalize usernames before storing them and validate with `validateUsername`; reject unsafe link input with `safeHref`.
 
-`rateLimit` uses fixed UTC windows and an atomic PostgreSQL upsert shared by all app instances. Database errors propagate to callers. `clientIp` trusts forwarded IP headers only when the deployment proxy overwrites client-supplied values; configure that trust boundary before using it outside Vercel. Expired `RateLimit` rows are retained; periodic cleanup is an operational follow-up, not part of request handling.
+`rateLimit` uses fixed UTC windows and an atomic PostgreSQL upsert shared by all app instances. Database errors propagate to callers. `clientIp` trusts forwarded IP headers only when the deployment proxy overwrites client-supplied values; configure that trust boundary before using it outside Vercel. The daily retention job removes `RateLimit` rows whose windows started more than 48 hours ago, outside request handling.
 
 ## Project Structure
 

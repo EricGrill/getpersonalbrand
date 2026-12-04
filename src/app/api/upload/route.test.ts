@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { del, put } from "@vercel/blob"
+import { BlobError, del, put } from "@vercel/blob"
 import { getServerSession } from "next-auth"
 import { prisma } from "@/lib/prisma"
 import { rateLimit } from "@/lib/rate-limit"
 import { MAX_UPLOAD_BYTES, MAX_USER_UPLOAD_COUNT } from "@/lib/uploads"
 import { DELETE, GET, POST } from "./route"
 
-vi.mock("@vercel/blob", () => ({
+vi.mock("@vercel/blob", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@vercel/blob")>()),
   put: vi.fn(),
   del: vi.fn(),
 }))
@@ -128,6 +129,21 @@ describe("/api/upload route", () => {
     expect(body.size).toBe(PNG_BYTES.byteLength)
     expect(putMock).toHaveBeenCalledTimes(1)
     expect(createMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("reports Blob service failures as a clear 502", async () => {
+    putMock.mockRejectedValue(new BlobError("Invalid token"))
+
+    const file = new File([PNG_BYTES], "profile.png", { type: "image/png" })
+    const response = await POST(buildUploadRequest(file))
+    const body = await response.json()
+
+    expect(response.status).toBe(502)
+    expect(body).toEqual({
+      error: "Image storage could not complete the upload. Check the Blob configuration.",
+      code: "BLOB_ERROR",
+    })
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   it("rejects wrong type disguised by extension and stores nothing", async () => {

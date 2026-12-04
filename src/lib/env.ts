@@ -5,6 +5,15 @@ const optionalString = z.preprocess(
   z.string().min(1).optional(),
 )
 
+const appHost = z.string().min(1).refine((value) => {
+  try {
+    const url = new URL(`https://${value}`)
+    return value.toLowerCase() === url.host && url.pathname === "/" && !url.search && !url.hash
+  } catch {
+    return false
+  }
+}, "NEXT_PUBLIC_APP_DOMAIN must be a bare host, with an optional port and no scheme or path")
+
 export const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   NEXTAUTH_SECRET: z.string().min(1),
@@ -12,7 +21,7 @@ export const envSchema = z.object({
     (value) => value === "" ? undefined : value,
     z.string().url().optional(),
   ),
-  NEXT_PUBLIC_APP_DOMAIN: z.string().min(1).default("getpersonalbrand.com"),
+  NEXT_PUBLIC_APP_DOMAIN: appHost.default("getpersonalbrand.com"),
   NEXT_PUBLIC_SITE_URL_MODE: z.enum(["path", "subdomain"]).default("path"),
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
