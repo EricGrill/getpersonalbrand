@@ -36,7 +36,19 @@ function requireConfigured() {
   if (!domainsConfigured()) throw new DomainError("Custom domains are not available yet", 503)
 }
 
-const PENDING_CLAIM_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const STALE_CLAIM_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+async function getProviderState(domain: string) {
+  try {
+    const project = await getProjectDomain(domain)
+    const config = await getDomainConfig(domain)
+    return { project, config }
+  } catch (error) {
+    if (error instanceof VercelDomainError && error.status === 404) return null
+    if (error instanceof VercelDomainError) throw new DomainError(error.message, 502)
+    throw error
+  }
+}
 
 // Reserve first so remote failures leave a durable record that can be retried or removed.
 async function reserveDomain(siteId: string, userId: string, domain: string) {
@@ -52,13 +64,28 @@ async function reserveDomain(siteId: string, userId: string, domain: string) {
         teamId: process.env.VERCEL_TEAM_ID!.trim(),
       }
       const existing = await tx.domain.findUnique({ where: { domain } })
-      const expired = existing?.status === "pending_verification" &&
-        claimedAt.getTime() - existing.createdAt.getTime() >= PENDING_CLAIM_TTL_MS
+      const expired = existing !== null && existing.status !== "verified" &&
+        claimedAt.getTime() - existing.createdAt.getTime() >= STALE_CLAIM_TTL_MS
       if (existing && !expired) throw new DomainError("Domain already in use", 409)
-      if (await tx.domain.count({ where: { siteId } }) >= 2) throw new DomainError("You can connect at most 2 domains per site", 409)
+      if (await tx.domain.count({ where: {
+        siteId,
+        ...(existing?.siteId === siteId ? { id: { not: existing.id } } : {}),
+      } }) >= 2) throw new DomainError("You can connect at most 2 domains per site", 409)
       if (existing) {
+        const provider = await getProviderState(domain)
+        if (provider?.project.verified && !provider.config.misconfigured) {
+          const checkedAt = new Date()
+          const row = await tx.domain.update({
+            where: { id: existing.id, status: { not: "verified" }, createdAt: existing.createdAt },
+            data: {
+              status: "verified", verifiedAt: checkedAt, lastCheckedAt: checkedAt, lastError: null,
+              verification: verificationData(provider.project, provider.config),
+            },
+          })
+          return { conflict: row }
+        }
         const row = await tx.domain.update({
-          where: { id: existing.id, status: "pending_verification", createdAt: existing.createdAt },
+          where: { id: existing.id, status: { not: "verified" }, createdAt: existing.createdAt },
           data: {
             siteId, createdAt: claimedAt, status: "pending_verification", verifiedAt: null,
             lastCheckedAt: null, lastError: null, verification,
@@ -70,7 +97,7 @@ async function reserveDomain(siteId: string, userId: string, domain: string) {
         siteId, domain, status: "pending_verification", verification,
       } })
       return { row, adding: true }
-    })
+    }, { timeout: 40000 })
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2025"].includes(error.code)) {
       throw new DomainError("Domain already in use", 409)
@@ -166,8 +193,11 @@ async function syncDomain(domainId: string, userId: string, adding: boolean) {
 export async function addDomain(siteId: string, userId: string, value: unknown) {
   requireConfigured()
   const domain = normalizeDomain(value)
-  const { row, adding } = await reserveDomain(siteId, userId, domain)
-  return syncDomain(row.id, userId, adding)
+  const reservation = await reserveDomain(siteId, userId, domain)
+  if ("conflict" in reservation) {
+    throw new DomainError("Domain already in use", 409, reservation.conflict)
+  }
+  return syncDomain(reservation.row.id, userId, reservation.adding)
 }
 
 export async function verifyDomain(domainId: string, userId: string) {
