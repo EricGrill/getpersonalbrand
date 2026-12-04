@@ -261,7 +261,7 @@ export default function HomePage() {
 
         <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28 lg:px-10">
           <div className="grid gap-5 lg:grid-cols-2">
-            <article className="rounded-[28px] border border-[#173f35]/10 bg-white p-7 sm:p-10">
+            <article id="your-address" className="scroll-mt-8 rounded-[28px] border border-[#173f35]/10 bg-white p-7 sm:p-10">
               <span className="flex size-12 items-center justify-center rounded-2xl bg-[#e6f4ff]">
                 <Globe2 className="size-5" aria-hidden="true" />
               </span>
