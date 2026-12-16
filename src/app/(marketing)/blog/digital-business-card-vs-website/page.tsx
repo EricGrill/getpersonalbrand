@@ -211,7 +211,7 @@ export default function DigitalBusinessCardVsWebsitePage() {
             <section className="rounded-3xl border border-[#173f35]/10 bg-white p-6 sm:p-7">
               <h3 className="text-xl font-extrabold text-[#173f35]">Mobilo</h3>
               <p className="mt-3 text-base leading-7">
-                The personal user license is listed as free for up to five users, with physical products priced separately. A Mobilo-branded card is $4.99 one time, custom Classic is $19.50, and custom Wood is $29.50. The page lists custom Metal at $49.50 in its summary table and $69 in its detailed card list, so confirm that item before ordering. The Team license is $48 per employee per year plus hardware. Source: <a href="https://www.mobilocard.com/pricing-3" target="_blank" rel="noreferrer" className={sourceLinkClass}>Mobilo pricing</a>.
+                A Mobilo-branded card is $19.99 one time, custom Classic is $39, custom Wood is $59, and custom Metal is $139. The Team plan is listed at $4 per month billed annually, plus hardware. The page also shows limited-time sale prices, but the figures above are list prices. Source: <a href="https://www.mobilocard.com/pricing" target="_blank" rel="noreferrer" className={sourceLinkClass}>Mobilo pricing</a>.
               </p>
             </section>
           </div>

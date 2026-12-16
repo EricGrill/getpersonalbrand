@@ -27,10 +27,10 @@ describe("digital business card vs website article", () => {
     expect(html).toContain("What card apps cost on December 16, 2026")
     expect(html).toContain("$9.99 billed monthly or $7.33 per month billed annually")
     expect(html).toContain("Team is $6 per user per month on an annual plan")
-    expect(html).toContain("The personal user license is listed as free")
+    expect(html).toContain("A Mobilo-branded card is $19.99 one time, custom Classic is $39, custom Wood is $59, and custom Metal is $139")
     expect(html).toContain("https://support.blinq.me/en/articles/76752-blinq-plans-overview-free-premium-pro-business-enterprise")
     expect(html).toContain("https://docs.uniqode.com/en/articles/17048919-plans-and-pricing-for-uniqode-cards")
-    expect(html).toContain("https://www.mobilocard.com/pricing-3")
+    expect(html).toContain("https://www.mobilocard.com/pricing")
   })
 
   it("explains static and dynamic codes, cancellation risk, and the hybrid workflow", () => {
