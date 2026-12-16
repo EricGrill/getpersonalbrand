@@ -288,11 +288,11 @@ export default function PersonalWebsiteForCollegeStudentsPage() {
             ))}
           </ul>
           <p>
-            Before publishing, use the{" "}
-            <Link href="/blog/personal-website-privacy-checklist" className="font-semibold text-[#365f50] underline decoration-[#6b8f3d]/40 underline-offset-4">
-              personal website privacy checklist
+            Before publishing, use this{" "}
+            <Link href="#leave-off" className="font-semibold text-[#365f50] underline decoration-[#6b8f3d]/40 underline-offset-4">
+              What to keep off
             </Link>{" "}
-            to review your contact details, photos, documents, and project materials. Check linked resume files too, since they can reveal information that is not visible on the page itself.
+            checklist to review your contact details, photos, documents, and project materials. Check linked resume files too, since they can reveal information that is not visible on the page itself.
           </p>
         </ArticleSection>
 

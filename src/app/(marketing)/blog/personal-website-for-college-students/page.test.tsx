@@ -24,7 +24,9 @@ describe("college student personal website article", () => {
 
     expect(html).toContain("Your birthday or full date of birth")
     expect(html).toContain("Your home or dorm address")
-    expect(html).toContain('href="/blog/personal-website-privacy-checklist"')
+    expect(html).toContain('id="leave-off"')
+    expect(html).toContain('href="#leave-off"')
+    expect(html).not.toContain('href="/blog/personal-website-privacy-checklist"')
     expect(html).toContain("Resume header")
     expect(html).toContain("LinkedIn")
     expect(html).toContain("Handshake")
