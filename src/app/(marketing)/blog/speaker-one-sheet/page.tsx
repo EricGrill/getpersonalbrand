@@ -97,7 +97,7 @@ const pageBlocks = [
     title: "Contact: a booking form with context",
     tasks: [
       "Title the section Booking inquiries rather than making an organizer interpret a generic Hello form.",
-      "In the introduction, ask for the event date, time zone, location or remote format, expected audience, session length, and budget or honorarium details.",
+      "Add an About block immediately above Contact and use it to ask for the event date, time zone, location or remote format, expected audience, session length, and budget or honorarium details.",
       "Show the contact form and a booking email if you use both. A calendar link can help after the initial fit is clear, but it should not force someone to book a call before sending basic details.",
     ],
   },
@@ -168,7 +168,7 @@ export default function SpeakerOneSheetPage() {
             href="/"
             className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#527263] transition hover:text-[#173f35]"
           >
-            GetPersonalBrand guides
+            GetPersonalBrand home
           </Link>
           <h1 className="mt-6 max-w-4xl text-[42px] font-extrabold leading-[1.03] tracking-[-0.055em] text-[#173f35] sm:text-6xl">
             {title}
@@ -336,7 +336,7 @@ export default function SpeakerOneSheetPage() {
 
         <ArticleSection id="podcast-guests" title="For podcast guests, add recording logistics">
           <p>
-            A podcast host needs the same bio, topics, and proof as an event organizer. They also need to know whether you can record clearly and on schedule. Keep one speaker page and add a short Podcast guest information section instead of creating a separate site.
+            A podcast host needs the same bio, topics, and proof as an event organizer. They also need to know whether you can record clearly and on schedule. Keep one speaker page and add an About block titled Podcast guest information instead of creating a separate site.
           </p>
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="rounded-3xl border border-[#173f35]/10 bg-white p-6">
