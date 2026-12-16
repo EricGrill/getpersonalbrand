@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/cache", () => ({
   unstable_cache: <T>(callback: T) => callback,
@@ -8,6 +8,11 @@ vi.mock("@/lib/prisma", () => ({
 }))
 
 import sitemap from "./sitemap"
+
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_APP_DOMAIN", "getpersonalbrand.com")
+})
+afterEach(() => vi.unstubAllEnvs())
 
 describe("marketing sitemap", () => {
   it("includes the college student personal website article", async () => {

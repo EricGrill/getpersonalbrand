@@ -149,6 +149,27 @@ const semesterChecklist = [
   "Review the page for old dates, private details, and claims that no longer match your current experience.",
 ]
 
+const buildSteps: { time: string; step: string; instruction: ReactNode }[] = [
+  { time: "5 minutes", step: "Choose your goal", instruction: "Write one sentence naming the opportunity you want and the person you want to reach." },
+  { time: "10 minutes", step: "Write About", instruction: "Use one line about who you are and what you do, followed by what you are looking for." },
+  { time: "15 minutes", step: "Choose and describe two or three projects", instruction: "Use the project formula. Include coursework, a club, a job, or volunteering where it provides the best evidence." },
+  { time: "5 minutes", step: "Add Contact", instruction: "Write a specific invitation and add one email address or contact form." },
+  {
+    time: "5 minutes",
+    step: "Run the privacy check",
+    instruction: (
+      <>
+        Use the{" "}
+        <Link href="#leave-off" className="font-semibold text-[#365f50] underline decoration-[#6b8f3d]/40 underline-offset-4">
+          What to keep off checklist
+        </Link>{" "}
+        to remove personal details, private material, unsupported claims, and anything you do not want an employer to find.
+      </>
+    ),
+  },
+  { time: "5 minutes", step: "Publish and place the link", instruction: "Open the public page on your phone, test every link, then add the address to your resume, LinkedIn, Handshake, and email signature." },
+]
+
 function ArticleSection({ id, title: sectionTitle, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-8 border-t border-[#173f35]/10 py-12 sm:py-16" aria-labelledby={`${id}-title`}>
@@ -288,11 +309,7 @@ export default function PersonalWebsiteForCollegeStudentsPage() {
             ))}
           </ul>
           <p>
-            Before publishing, use this{" "}
-            <Link href="#leave-off" className="font-semibold text-[#365f50] underline decoration-[#6b8f3d]/40 underline-offset-4">
-              What to keep off
-            </Link>{" "}
-            checklist to review your contact details, photos, documents, and project materials. Check linked resume files too, since they can reveal information that is not visible on the page itself.
+            Before publishing, use this checklist to review your contact details, photos, documents, and project materials. Check linked resume files too, since they can reveal information that is not visible on the page itself.
           </p>
         </ArticleSection>
 
@@ -320,14 +337,7 @@ export default function PersonalWebsiteForCollegeStudentsPage() {
             Set a timer so design choices do not consume the time you need for the content. The goal of this session is a useful published page, not a perfect one.
           </p>
           <ol className="mt-8 list-none space-y-4 pl-0">
-            {[
-              ["5 minutes", "Choose your goal", "Write one sentence naming the opportunity you want and the person you want to reach."],
-              ["10 minutes", "Write About", "Use one line about who you are and what you do, followed by what you are looking for."],
-              ["15 minutes", "Choose and describe two or three projects", "Use the project formula. Include coursework, a club, a job, or volunteering where it provides the best evidence."],
-              ["5 minutes", "Add Contact", "Write a specific invitation and add one email address or contact form."],
-              ["5 minutes", "Run the privacy check", "Remove personal details, private material, unsupported claims, and anything you do not want an employer to find."],
-              ["5 minutes", "Publish and place the link", "Open the public page on your phone, test every link, then add the address to your resume, LinkedIn, Handshake, and email signature."],
-            ].map(([time, step, instruction], index) => (
+            {buildSteps.map(({ time, step, instruction }, index) => (
               <li key={step} className="flex gap-4 rounded-2xl border border-[#173f35]/10 bg-white p-5 sm:p-6">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#d8ff8d] text-sm font-black text-[#173f35]">{index + 1}</span>
                 <div>
