@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Self-contained server for the Docker image (deploy/app.Dockerfile).
+  output: "standalone",
   async headers() {
     return [
       {

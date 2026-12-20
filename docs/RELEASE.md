@@ -10,9 +10,10 @@ The site counts as shipped only when all three hold: protected `main` deployed t
 | --- | --- |
 | Canonical source | GitLab `eric/getpersonalbrand`, default branch `main` (protected: Maintainers push/merge, no force push) |
 | GitHub | `EricGrill/getpersonalbrand`: public backup copy, written one way from GitLab. GitHub Actions are off. Do not merge there. |
-| Vercel | Project `getpersonalbrand` (`prj_as0fdYDLAdsZYfsJ1jdlwdyLX8V9`) in team `team_D3S3yAsWdjs32faa9rgbVp4N`. No Git link: only GitLab CI deploys. |
+| Hosting | Coolify (kamino) service `getpersonalbrand` (`6brchxjxsapmahh9wb6r4wls`, project `public-sites`) on the DigitalOcean droplet lando (`157.245.85.115`), since 2026-12-20. Compose: `deploy/coolify/docker-compose.yml` (PATCHed to Coolify by hand when it changes). Image: `deploy/app.Dockerfile`. Runtime secrets: `/opt/sites/getpersonalbrand/app.env` on lando (root, 600). |
+| Vercel (rollback only) | Project `getpersonalbrand` (`prj_as0fdYDLAdsZYfsJ1jdlwdyLX8V9`) is kept, not deployed to. Rollback = point DNS back at Vercel. |
 | Database | Prisma Postgres, **Free** plan, Vercel Marketplace resource `getpersonalbrand-db`. Its `DATABASE_URL` is injected by the integration. |
-| DNS | Nameservers `ns1/ns2.vercel-dns.com` (registrar: Namecheap). Apex serves the app; `www` 308-redirects to the apex. |
+| DNS | Namecheap BasicDNS. `@` and `www` are A `157.245.85.115`; Traefik on lando serves the apex and 308-redirects `www` and http to it. |
 | Email | Resend domain `getpersonalbrand.com` (send-only key scoped to that domain). Sender `noreply@getpersonalbrand.com`. |
 
 ## Pipeline
@@ -20,21 +21,20 @@ The site counts as shipped only when all three hold: protected `main` deployed t
 `.gitlab-ci.yml`:
 
 - `verify` (every branch and merge request): migrate an empty Postgres 16, then lint, typecheck, tests and build.
-- `production` (protected `main` pushes only, after `verify`): `scripts/deploy-production.sh`
-  1. Refuses unless the branch is protected `main` of `eric/getpersonalbrand` and is still the tip of `main`.
-  2. Writes the commit into `public/release.json`.
-  3. `vercel deploy --prod`. Vercel builds with its own production env through `scripts/vercel-build.sh`, which runs `prisma migrate deploy` for production builds only. A failed migration fails the build, and the previous deployment keeps serving.
-  4. `scripts/verify-release.mjs`: the apex returns 200 and is GetPersonalBrand, `/release.json` equals the commit, and `www` redirects to the apex. The result is saved as the `release-verification.json` artifact.
-  5. If `LINEAR_ACCESS_KEY` is set, `scripts/report-release.mjs` syncs the release to the Linear pipeline with the pinned Linear Release CLI, and fails the job unless Linear returns a receipt for the same commit.
+- Protected `main` pushes of `eric/getpersonalbrand` only, after `verify`:
+  1. `build-image`: refuses unless the commit is still the tip of `main`, writes the commit into `public/release.json`, builds `deploy/app.Dockerfile` and pushes `registry/eric/getpersonalbrand/app:<sha>`.
+  2. `production`: SSH to kamino with the protected `KAMINO_DEPLOY_KEY`; its forced command `coolify-release getpersonalbrand <sha>` copies the image to lando, sets `IMAGE_TAG`, redeploys, waits for healthy, smoke-tests and rolls back to the previous image on failure. The container runs `prisma migrate deploy` before the server starts; a failed migration keeps it unhealthy, so the release rolls back.
+  3. `verify-production`: `scripts/verify-release.mjs`: the apex returns 200 and is GetPersonalBrand, `/release.json` equals the commit, and `www` redirects to the apex. The result is saved as the `release-verification.json` artifact.
+  4. `linear-release` (if `LINEAR_ACCESS_KEY` is set): `scripts/report-release.mjs` syncs the release to the Linear pipeline with the pinned Linear Release CLI, and fails unless Linear returns a receipt for the same commit.
 
-Nothing rolls back automatically. To roll back, promote the previous deployment in Vercel.
+Rollback: rerun the `production` job of an earlier pipeline, or as a last resort point DNS back at Vercel.
 
 ## Protected CI variables
 
 | Variable | Notes |
 | --- | --- |
-| `VERCEL_TOKEN` | Existing team CI token `gitlab-ci-jocasta`; masked, protected |
-| `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` | IDs above |
+| `KAMINO_DEPLOY_KEY` | File variable: SSH key that may only run `coolify-release` on kamino, from poe |
+| `VERCEL_TOKEN` / `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` | Unused since the move; kept only for a Vercel rollback |
 | `LINEAR_ACCESS_KEY` | Access key of the `getpersonalbrand.com production` pipeline. Linear issues these only in its UI (pipeline settings). Until it is set, record each receipt by hand after the job passes. |
 
 ## Not configured (features stay off until set)
@@ -42,5 +42,5 @@ Nothing rolls back automatically. To roll back, promote the previous deployment 
 - `BLOB_READ_WRITE_TOKEN`: image uploads. Vercel Blob is usage-billed on Pro, so it was left off under the free-tier rule.
 - `VERCEL_TOKEN` / `VERCEL_PROJECT_ID` / `VERCEL_TEAM_ID` in the **app** runtime: custom domains for users. Needs a project-scoped token.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google sign-in.
-- `ADMIN_EMAILS`: admin review queue. Set to the owner's address in Vercel.
+- `ADMIN_EMAILS`: admin review queue. Set to the owner's address in app.env.
 - Subdomain links (`NEXT_PUBLIC_SITE_URL_MODE=subdomain`) need `*.getpersonalbrand.com` added to the project. Sites use `/site/<username>` until then.

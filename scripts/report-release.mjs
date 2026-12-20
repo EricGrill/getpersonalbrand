@@ -1,26 +1,26 @@
 // Reports a verified production release to the Linear "getpersonalbrand.com production" pipeline
 // with the Linear Release CLI. Runs only after scripts/verify-release.mjs passed.
 import { execFileSync } from "node:child_process"
-import { readFileSync, rmSync, writeFileSync } from "node:fs"
+import { rmSync, writeFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 import { validateTarget } from "./verify-release.mjs"
 
 const CANONICAL = "https://gitlab.lab.ericgrill.com/eric/getpersonalbrand"
 
-export function releaseArgs({ sha, origin, deployment, project, pipeline }) {
+export function releaseArgs({ sha, origin, image, project, pipeline }) {
   validateTarget(origin, sha)
   if (project !== CANONICAL) throw new Error("Expected the canonical GitLab project")
   if (!new RegExp(`^${CANONICAL.replaceAll(".", "\\.")}/-/pipelines/[0-9]+$`).test(pipeline)) {
     throw new Error("Expected a canonical GitLab pipeline URL")
   }
-  if (!/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(deployment)) throw new Error("Expected a Vercel deployment URL")
+  if (image !== `jocasta.lab.ericgrill.com:5050/eric/getpersonalbrand/app:${sha}`) throw new Error("Expected this commit's GitLab registry image")
   return [
     "sync", "--json", "--release-version", sha,
     "--name", `getpersonalbrand.com ${sha.slice(0, 7)}`,
     "--description", `Production HTTPS page and serving commit verified at ${origin}.`,
     "--link", `Commit=${project}/-/commit/${sha}`,
     "--link", `GitLab pipeline=${pipeline}`,
-    "--link", `Vercel deployment=${deployment}`,
+    "--link", `Image=${project}/container_registry`,
     "--link", `Production=${origin}`,
   ]
 }
@@ -44,7 +44,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const args = releaseArgs({
       sha,
       origin: process.env.PRODUCTION_URL ?? "https://getpersonalbrand.com",
-      deployment: readFileSync("deployment-url.txt", "utf8").trim(),
+      image: `${process.env.CI_REGISTRY_IMAGE}/app:${sha}`,
       project: process.env.CI_PROJECT_URL,
       pipeline: process.env.CI_PIPELINE_URL,
     })
