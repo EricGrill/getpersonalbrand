@@ -1,5 +1,10 @@
 # GitLab is the canonical source. GitHub is a one-way backup copy; GitHub Actions stay off.
-# See docs/RELEASE.md.
+# See docs/RELEASE.md. Production runs on Coolify (kamino) -> lando since 2026-12-20 (was Vercel):
+#   deploy  - build-image builds deploy/app.Dockerfile (public/release.json names the commit) and
+#             pushes it to this project's registry; production asks kamino's coolify-release to
+#             relay it to lando, set IMAGE_TAG, redeploy, smoke-test and roll back on failure.
+#   check   - https://getpersonalbrand.com must serve this commit over valid HTTPS, www must redirect.
+#   release - records the verified release in the Linear pipeline (needs LINEAR_ACCESS_KEY).
 
 workflow:
   rules:
@@ -9,7 +14,7 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
     - when: never
 
-stages: [verify, deploy]
+stages: [verify, deploy, check, release]
 
 variables:
   NEXT_TELEMETRY_DISABLED: "1"
@@ -43,28 +48,85 @@ verify:
     - npm test
     - npm run build
 
-# Production: protected main only, after verify passes. Vercel builds with its own production env.
-production:
-  image: node:22-bookworm
-  stage: deploy
-  tags: [shared]
-  needs: [verify]
+.release:
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
-  resource_group: getpersonalbrand-production
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PROJECT_PATH == "eric/getpersonalbrand"'
   interruptible: false
+
+build-image:
+  extends: .release
+  stage: deploy
+  needs: [verify]
+  image: docker:27-cli
+  # poe's instance runner (chewie-shared) mounts the host docker socket.
+  tags: [shared, docker]
+  variables:
+    IMAGE: $CI_REGISTRY_IMAGE/app
+  script:
+    - apk add --no-cache git >/dev/null
+    # Only release the commit that is still the head of main.
+    - git fetch --quiet origin "$CI_DEFAULT_BRANCH"
+    - test "$(git rev-parse FETCH_HEAD)" = "$CI_COMMIT_SHA" || { echo "main moved past $CI_COMMIT_SHA; not deploying" >&2; exit 1; }
+    # Same file scripts/write-release.mjs writes: production proves what it serves.
+    - printf '{"sha":"%s"}\n' "$CI_COMMIT_SHA" > public/release.json
+    - echo "$CI_JOB_TOKEN" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    # No attestations: GitLab's registry rejects the OCI index buildx makes with them.
+    - docker build --platform linux/amd64 --pull --provenance=false --sbom=false -f deploy/app.Dockerfile -t "$IMAGE:$CI_COMMIT_SHA" .
+    - docker push "$IMAGE:$CI_COMMIT_SHA" || { sleep 5; docker push "$IMAGE:$CI_COMMIT_SHA"; }
+
+production:
+  extends: .release
+  stage: deploy
+  needs: [build-image]
+  image: alpine:3.21
+  tags: [shared, docker]
+  resource_group: getpersonalbrand-production
   environment:
     name: production
     url: https://getpersonalbrand.com
   variables:
-    GIT_DEPTH: "0"
-    GIT_STRATEGY: clone
+    KAMINO_HOST_KEY: "192.168.50.50 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFgsvbfTE9TSOKA+k+oBR4PcBFKVZTeI1BIGIqdX7KJB"
   script:
-    - sh scripts/deploy-production.sh
+    - if [ -z "${KAMINO_DEPLOY_KEY:-}" ]; then echo "Missing protected KAMINO_DEPLOY_KEY file variable" >&2; exit 1; fi
+    - apk add --no-cache openssh-client >/dev/null
+    - mkdir -p ~/.ssh && printf '%s\n' "$KAMINO_HOST_KEY" > ~/.ssh/known_hosts && chmod 600 "$KAMINO_DEPLOY_KEY"
+    # kamino's key only runs `coolify-release`: relay the image to lando, set
+    # IMAGE_TAG on the Coolify service, redeploy (the container applies pending
+    # Prisma migrations at start), smoke-test, roll back on failure.
+    - ssh -i "$KAMINO_DEPLOY_KEY" -o BatchMode=yes root@192.168.50.50 "getpersonalbrand $CI_COMMIT_SHA"
+
+verify-production:
+  extends: .release
+  stage: check
+  needs: [production]
+  image: node:22-bookworm
+  tags: [shared]
+  timeout: 30 minutes
+  variables:
+    # Retries every 10 s for up to ~20 min (covers a DNS change in flight).
+    VERIFY_ATTEMPTS: "120"
+  script:
+    - node scripts/verify-release.mjs https://getpersonalbrand.com "$CI_COMMIT_SHA"
   artifacts:
     when: always
     expire_in: 90 days
     paths:
-      - deployment-url.txt
       - release-verification.json
+
+linear-release:
+  extends: .release
+  stage: release
+  needs: [verify-production]
+  image: node:22-bookworm
+  tags: [shared]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $CI_PROJECT_PATH == "eric/getpersonalbrand" && $LINEAR_ACCESS_KEY'
+  timeout: 10 minutes
+  script:
+    - sh scripts/install-linear-release.sh
+    - PATH="$CI_PROJECT_DIR/.ci-tools/node_modules/.bin:$PATH" node scripts/report-release.mjs
+  artifacts:
+    when: always
+    expire_in: 90 days
+    paths:
       - linear-release-receipt.json
