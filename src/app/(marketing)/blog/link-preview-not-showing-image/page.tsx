@@ -3,7 +3,7 @@ import Link from "next/link"
 import type { ReactNode } from "react"
 
 const title = "Your link preview has no image: how to fix it on iMessage, LinkedIn, Slack and WhatsApp"
-const description = "Link preview not showing an image? Check your Open Graph tags, image, crawler access, app settings and cache with fixes for iMessage, LinkedIn, Slack and WhatsApp."
+const description = "Link preview not showing an image? Fix Open Graph tags, image issues, crawler access and cached previews on iMessage, LinkedIn, Slack and WhatsApp."
 
 export const metadata: Metadata = {
   title,
@@ -12,17 +12,19 @@ export const metadata: Metadata = {
   alternates: { canonical: "/blog/link-preview-not-showing-image" },
   openGraph: {
     type: "article",
+    siteName: "GetPersonalBrand",
     title,
     description,
     url: "/blog/link-preview-not-showing-image",
     publishedTime: "2026-12-16T00:00:00.000Z",
+    modifiedTime: "2026-12-21T00:00:00.000Z",
     authors: ["GetPersonalBrand"],
     images: [
       {
         url: "/share-card.png",
         width: 1200,
         height: 630,
-        alt: "GetPersonalBrand guide to fixing missing link preview images",
+        alt: "GetPersonalBrand. One site. All of you.",
       },
     ],
   },
@@ -256,11 +258,12 @@ export default function LinkPreviewGuidePage() {
             <ul className="list-disc space-y-3 pl-5 marker:text-[#6b8f3d]">
               <li><SourceLink href="https://ogp.me/">The Open Graph protocol</SourceLink>: required metadata and image properties.</li>
               <li><SourceLink href="https://developer.apple.com/library/archive/technotes/tn2444/_index.html">Apple Technical Note TN2444</SourceLink>: Messages metadata, image guidance, JavaScript behavior, and limits. The current <SourceLink href="https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages">TN3156 guide</SourceLink> covers rich Messages previews.</li>
-              <li><SourceLink href="https://www.linkedin.com/help/linkedin/answer/a521928">LinkedIn: Make your website shareable</SourceLink> and <SourceLink href="https://www.linkedin.com/post-inspector/">Post Inspector</SourceLink>.</li>
+              <li><SourceLink href="https://www.linkedin.com/help/linkedin/answer/a521928">LinkedIn: Make your website shareable</SourceLink>, <SourceLink href="https://www.linkedin.com/post-inspector/">Post Inspector</SourceLink>, and <SourceLink href="https://www.linkedin.com/help/linkedin/answer/a6233775">LinkedIn&apos;s URL refresh instructions</SourceLink>.</li>
               <li><SourceLink href="https://api.slack.com/robots">Slack Robots</SourceLink> and <SourceLink href="https://slack.com/help/articles/204399343-Share-links-and-set-preview-preferences">Slack preview preferences</SourceLink>.</li>
+              <li><SourceLink href="https://faq.whatsapp.com/445453537819972/">WhatsApp: How to disable link previews</SourceLink>.</li>
               <li><SourceLink href="https://developers.facebook.com/tools/debug/">Meta Sharing Debugger</SourceLink>.</li>
             </ul>
-            <p className="text-sm text-[#527263]">Tool names and platform guidance verified December 16, 2026. Apps can change preview behavior and limits over time.</p>
+            <p className="text-sm text-[#527263]">Tool names and platform guidance verified December 21, 2026. Apps can change preview behavior and limits over time.</p>
           </Section>
         </div>
       </article>

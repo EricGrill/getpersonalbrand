@@ -38,9 +38,19 @@ describe("link preview troubleshooting guide", () => {
   it("publishes search and social metadata for the article", () => {
     expect(metadata.title).toBe("Your link preview has no image: how to fix it on iMessage, LinkedIn, Slack and WhatsApp")
     expect(metadata.description).toContain("Link preview not showing an image")
+    expect(metadata.alternates).toEqual({ canonical: "/blog/link-preview-not-showing-image" })
     expect(metadata.openGraph).toMatchObject({
       type: "article",
+      siteName: "GetPersonalBrand",
       url: "/blog/link-preview-not-showing-image",
+      images: [
+        {
+          url: "/share-card.png",
+          width: 1200,
+          height: 630,
+          alt: "GetPersonalBrand. One site. All of you.",
+        },
+      ],
     })
     expect(metadata.twitter).toMatchObject({ card: "summary_large_image" })
   })
