@@ -1,0 +1,49 @@
+# getpersonalbrand.com on Coolify (kamino) -> lando, since 2026-12-20 (was Vercel).
+# Image: 127.0.0.1:5005 is lando's local registry; kamino's coolify-release
+# relays images into it. IMAGE_TAG = full commit sha (the only Coolify env var).
+# Runtime secrets live in /opt/sites/getpersonalbrand/app.env on lando (root, 600).
+# Coolify escapes "$" in labels itself: never write "$$" in this file.
+# Router priority 10000: Coolify adds its own routers for the service URL (set so the
+# Coolify "Links" menu works) and copies every middleware above onto them. Ours must
+# always win, or the apex/www redirect middleware loops. Keep the priority labels.
+services:
+  app:
+    image: 127.0.0.1:5005/getpersonalbrand/app:${IMAGE_TAG:?IMAGE_TAG is the commit sha}
+    restart: unless-stopped
+    env_file:
+      - /opt/sites/getpersonalbrand/app.env
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 0.5
+    labels:
+      traefik.enable: "true"
+      traefik.http.services.gpb.loadbalancer.server.port: "3000"
+      traefik.http.middlewares.gpb-apex.redirectregex.regex: ^https?://(?:www\.)?getpersonalbrand\.com/(.*)
+      traefik.http.middlewares.gpb-apex.redirectregex.replacement: https://getpersonalbrand.com/${1}
+      traefik.http.middlewares.gpb-apex.redirectregex.permanent: "true"
+      # Same HSTS header Vercel sent.
+      traefik.http.middlewares.gpb-hsts.headers.stsSeconds: "63072000"
+      traefik.http.routers.gpb.rule: Host(`getpersonalbrand.com`)
+      traefik.http.routers.gpb.priority: "10000"
+      traefik.http.routers.gpb.entrypoints: https
+      traefik.http.routers.gpb.tls.certresolver: letsencrypt
+      traefik.http.routers.gpb.service: gpb
+      traefik.http.routers.gpb.middlewares: gpb-hsts
+      traefik.http.routers.gpb-www.rule: Host(`www.getpersonalbrand.com`)
+      traefik.http.routers.gpb-www.priority: "10000"
+      traefik.http.routers.gpb-www.entrypoints: https
+      traefik.http.routers.gpb-www.tls.certresolver: letsencrypt
+      traefik.http.routers.gpb-www.middlewares: gpb-apex
+      traefik.http.routers.gpb-www.service: gpb
+      traefik.http.routers.gpb-http.rule: Host(`getpersonalbrand.com`) || Host(`www.getpersonalbrand.com`)
+      traefik.http.routers.gpb-http.priority: "10000"
+      traefik.http.routers.gpb-http.entrypoints: http
+      traefik.http.routers.gpb-http.middlewares: gpb-apex
+      traefik.http.routers.gpb-http.service: gpb

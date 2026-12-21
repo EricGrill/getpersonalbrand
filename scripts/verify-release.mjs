@@ -54,7 +54,8 @@ export async function verifyWithRetry(target, sha, { attempts = 12, delayMs = 10
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const result = await verifyWithRetry(process.argv[2], process.argv[3])
+  const attempts = Number(process.env.VERIFY_ATTEMPTS) || 12
+  const result = await verifyWithRetry(process.argv[2], process.argv[3], { attempts })
   const record = { ...result, verifiedAt: new Date().toISOString() }
   writeFileSync("release-verification.json", `${JSON.stringify(record, null, 2)}\n`)
   console.log(`Verified over HTTPS: ${record.origin} serves ${record.sha}; www ${record.wwwRedirect}`)

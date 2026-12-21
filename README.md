@@ -106,16 +106,9 @@ src/
 
 ## Deployment
 
-Deploy to Vercel:
+Production runs on Coolify (kamino) on the lando droplet, released by GitLab CI from protected `main`. See [docs/RELEASE.md](docs/RELEASE.md).
 
-1. Push your code to GitHub
-2. Import the project in Vercel
-3. Add environment variables
-4. Configure custom domains in Vercel project settings
-
-For custom domain support, configure:
-- Wildcard domain: `*.getpersonalbrand.com`
-- App subdomain: `app.getpersonalbrand.com`
+Subdomain sites (`*.getpersonalbrand.com`) and user custom domains are not set up: both were written against the Vercel API (`src/lib/vercel-domains.ts`) and need a wildcard certificate and a new domain backend before they can be enabled.
 
 ## License
 
