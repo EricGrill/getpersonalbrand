@@ -48,17 +48,17 @@ test("verifyRelease fails when www does not redirect to the apex", async () => {
   await assert.rejects(verifyRelease(origin, sha, fakeFetch(bad)), /www/)
 })
 
-test("releaseArgs requires canonical GitLab URLs and a Vercel deployment", () => {
+test("releaseArgs requires canonical GitLab URLs and the commit's image", () => {
   const ok = {
     sha,
     origin,
-    deployment: "https://getpersonalbrand-abc123.vercel.app",
+    image: `jocasta.lab.ericgrill.com:5050/eric/getpersonalbrand/app:${sha}`,
     project: "https://gitlab.lab.ericgrill.com/eric/getpersonalbrand",
     pipeline: "https://gitlab.lab.ericgrill.com/eric/getpersonalbrand/-/pipelines/42",
   }
   assert.ok(releaseArgs(ok).includes(sha))
   assert.throws(() => releaseArgs({ ...ok, project: "https://github.com/EricGrill/getpersonalbrand" }))
-  assert.throws(() => releaseArgs({ ...ok, deployment: "https://example.com" }))
+  assert.throws(() => releaseArgs({ ...ok, image: "jocasta.lab.ericgrill.com:5050/eric/getpersonalbrand/app:latest" }))
 })
 
 test("parseReceipt requires a Linear receipt for the same SHA", () => {

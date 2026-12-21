@@ -1,0 +1,12 @@
+.git
+.github
+.next
+node_modules
+.npm
+.ci-tools
+coverage
+.env
+.env.*
+!.env.example
+*.log
+deploy/coolify
