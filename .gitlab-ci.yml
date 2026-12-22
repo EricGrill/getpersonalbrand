@@ -130,3 +130,35 @@ linear-release:
     expire_in: 90 days
     paths:
       - linear-release-receipt.json
+
+indexnow:
+  extends: .release
+  stage: release
+  needs: [verify-production]
+  image: node:22-bookworm-slim
+  tags: [shared]
+  timeout: 10 minutes
+  script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git
+    - mkdir -p indexnow
+    - test "$(curl -fsS --max-time 30 https://getpersonalbrand.com/c6f3358bcaf6ad356026cc7a59583f3c22b00ac550a527d03162e16042524b83.txt)" = "c6f3358bcaf6ad356026cc7a59583f3c22b00ac550a527d03162e16042524b83"
+    - curl -fsS --max-time 30 https://getpersonalbrand.com/sitemap.xml -o indexnow/current.xml
+    - |
+      previous_status="$(curl -sS --max-time 30 --header "JOB-TOKEN: $CI_JOB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_DEFAULT_BRANCH/raw/indexnow/previous.xml?job=indexnow" -o indexnow/previous.xml -w '%{http_code}')"
+      case "$previous_status" in
+        200) ;;
+        404) rm -f indexnow/previous.xml; echo "No previous sitemap artifact; treating this as the first IndexNow run" ;;
+        *) echo "Could not retrieve previous sitemap artifact (HTTP $previous_status)" >&2; exit 1 ;;
+      esac
+    - npm install --prefix .indexnow-cli --no-audit --no-fund github:EricGrill/blog-seo-kit#5f2bdecd3deecd54496b187a5054ee51ed923c44
+    - >-
+      .indexnow-cli/node_modules/.bin/blog-seo-kit indexnow
+      --host getpersonalbrand.com
+      --key c6f3358bcaf6ad356026cc7a59583f3c22b00ac550a527d03162e16042524b83
+      --key-location https://getpersonalbrand.com/c6f3358bcaf6ad356026cc7a59583f3c22b00ac550a527d03162e16042524b83.txt
+      --current indexnow/current.xml
+      --previous indexnow/previous.xml
+    - mv indexnow/current.xml indexnow/previous.xml
+  artifacts:
+    when: on_success
+    paths: [indexnow/previous.xml]
