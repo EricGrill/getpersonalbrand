@@ -13,6 +13,7 @@ export default function PrivacyPage() {
       eyebrow="Your data"
       title="Privacy Policy"
       summary="This policy explains what GetPersonalBrand collects from account holders and visitors, why we use it, and how we approach privacy on public sites."
+      lastUpdated="December 22, 2026"
     >
       <LegalSection title="1. Information you provide">
         <p>When you create and use an account, we store the information needed to provide the service:</p>
@@ -28,7 +29,7 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="2. Visitor analytics on public sites">
+      <LegalSection title="2. Visitor analytics">
         <p>
           GetPersonalBrand provides site owners with aggregate information about visits to their published sites. When someone views a public site or clicks a tracked link, we may store:
         </p>
@@ -42,11 +43,14 @@ export default function PrivacyPage() {
         <p>
           The daily visitor identifier is hashed and rotates each day. It is not the visitor&apos;s name or email address. Public GetPersonalBrand sites do not set analytics cookies or other GetPersonalBrand tracking cookies.
         </p>
+        <p>
+          The GetPersonalBrand marketing site also uses our first-party, cookieless analytics. We count page views, builder-start clicks, and signups to understand which pages and referring sites bring visitors and conversions. Marketing analytics records the page path and the same limited visitor fields listed above. We do not store visitor IP addresses.
+        </p>
       </LegalSection>
 
       <LegalSection title="3. Cookies and authentication">
         <p>
-          Public sites do not use GetPersonalBrand analytics cookies. The signed-in application does use necessary authentication and security cookies to keep your session active, protect your account, and remember your signed-in state. These account cookies are separate from public-site visitor analytics.
+          Public sites and marketing analytics do not use GetPersonalBrand analytics cookies. The signed-in application does use necessary authentication and security cookies to keep your session active, protect your account, and remember your signed-in state. These account cookies are separate from visitor analytics.
         </p>
       </LegalSection>
 

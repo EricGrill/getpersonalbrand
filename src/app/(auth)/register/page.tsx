@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { signIn } from "next-auth/react"
 import { GoogleSignIn } from "../_components/GoogleSignIn"
+import { trackMarketingEvent } from "@/components/analytics/marketing-analytics"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -49,6 +50,8 @@ export default function RegisterPage() {
         setError(data.error || "Registration failed")
         return
       }
+
+      void trackMarketingEvent("signup", "/register")
 
       // Sign in the user after successful registration
       const signInResult = await signIn("credentials", {

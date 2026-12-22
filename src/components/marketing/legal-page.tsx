@@ -5,9 +5,10 @@ interface LegalPageProps {
   title: string
   summary: string
   children: ReactNode
+  lastUpdated?: string
 }
 
-export function LegalPage({ eyebrow, title, summary, children }: LegalPageProps) {
+export function LegalPage({ eyebrow, title, summary, children, lastUpdated = "November 26, 2026" }: LegalPageProps) {
   return (
     <main className="bg-[#f7f8f2]">
       <div className="border-b border-[#173f35]/10 bg-[#eef2e7]">
@@ -22,7 +23,7 @@ export function LegalPage({ eyebrow, title, summary, children }: LegalPageProps)
             {summary}
           </p>
           <p className="mt-6 text-xs font-semibold uppercase tracking-[0.12em] text-[#527263]">
-            Last updated November 26, 2026
+            Last updated {lastUpdated}
           </p>
         </div>
       </div>
