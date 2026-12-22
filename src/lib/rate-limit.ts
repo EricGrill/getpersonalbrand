@@ -32,9 +32,9 @@ export async function rateLimit({ key, limit, windowSeconds, now = new Date(Date
   return { ok: row.count <= limit, remaining: Math.max(0, limit - row.count) }
 }
 
-/** Only trust these headers behind a proxy that overwrites inbound client IP headers. */
+/** Traefik overwrites these two on every request. Trust no other header: visitors can send their own. */
 export function clientIp(headers: Pick<Headers, 'get'>): string {
-  const forwarded = headers.get('x-vercel-forwarded-for') ?? headers.get('x-forwarded-for')
+  const forwarded = headers.get('x-forwarded-for')
   const candidate = (forwarded?.split(',')[0] ?? headers.get('x-real-ip'))?.trim()
   return candidate && isIP(candidate) ? candidate : 'unknown'
 }

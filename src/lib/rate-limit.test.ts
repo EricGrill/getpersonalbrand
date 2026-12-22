@@ -63,11 +63,11 @@ describe('rateLimit', () => {
 })
 
 describe('clientIp', () => {
-  it('prefers the Vercel proxy header and supports IPv6', () => {
+  it('ignores the Vercel header, which any visitor can now send', () => {
     expect(clientIp(new Headers({
       'x-vercel-forwarded-for': '2001:db8::1',
-      'x-forwarded-for': '192.0.2.2',
-    }))).toBe('2001:db8::1')
+      'x-forwarded-for': '2001:db8::2',
+    }))).toBe('2001:db8::2')
   })
 
   it('takes the first forwarded address or the real IP fallback', () => {
