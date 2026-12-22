@@ -1,18 +1,22 @@
 "use client"
 
-import { useState } from "react"
+import { use, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { signIn } from "next-auth/react"
 import { GoogleSignIn } from "../_components/GoogleSignIn"
 
-export default function RegisterPage() {
+const cleanUsername = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, "")
+
+export default function RegisterPage({ searchParams }: { searchParams: Promise<{ username?: string | string[] }> }) {
   const router = useRouter()
+  // The name finder links here with the chosen name.
+  const { username } = use(searchParams)
 
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    username: "",
+    username: typeof username === "string" ? cleanUsername(username).slice(0, 30) : "",
     password: "",
   })
   const [error, setError] = useState("")
@@ -24,7 +28,7 @@ export default function RegisterPage() {
     if (name === "username") {
       setFormData((prev) => ({
         ...prev,
-        [name]: value.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+        [name]: cleanUsername(value),
       }))
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }))

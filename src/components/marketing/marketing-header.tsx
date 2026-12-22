@@ -23,7 +23,13 @@ export async function MarketingHeader() {
             GetPersonalBrand
           </span>
         </Link>
-        <nav className="flex items-center gap-2 sm:gap-5" aria-label="Main navigation">
+        <nav className="flex items-center gap-1 sm:gap-5" aria-label="Main navigation">
+          <Link
+            href="/names"
+            className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
+          >
+            Find a name
+          </Link>
           {session ? (
             <Link
               href="/dashboard"
@@ -36,16 +42,16 @@ export async function MarketingHeader() {
             <>
               <Link
                 href="/login"
-                className="rounded-full px-3 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5"
+                className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
               >
                 Sign in
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#173f35] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#24594b] sm:px-5"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#173f35] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#24594b] sm:px-5"
               >
                 Start free
-                <ArrowUpRight className="size-4" aria-hidden="true" />
+                <ArrowUpRight className="hidden size-4 sm:block" aria-hidden="true" />
               </Link>
             </>
           )}

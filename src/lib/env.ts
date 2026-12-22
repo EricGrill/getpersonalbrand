@@ -27,6 +27,9 @@ export const envSchema = z.object({
   ),
   CRON_SECRET: optionalString,
   ANALYTICS_SALT: optionalString,
+  NAME_AI_URL: optionalString,
+  NAME_AI_KEY: optionalString,
+  NAME_AI_MODEL: optionalString,
 })
 
 export type Env = z.infer<typeof envSchema>
