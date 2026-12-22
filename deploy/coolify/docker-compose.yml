@@ -9,6 +9,12 @@
 services:
   app:
     image: 127.0.0.1:5005/getpersonalbrand/app:${IMAGE_TAG:?IMAGE_TAG is the commit sha}
+    # Server errors go to GlitchTip (homelab docs/runbooks/glitchtip.md). Do not remove the mount without the variables below.
+    environment:
+      NODE_OPTIONS: "--require=/opt/glitchtip-reporter/error-reporter.cjs"
+      GLITCHTIP_DSN: "https://03cf19d1ff3346c1985129149f4bcce0@errors.chainbytes.com/18"
+    volumes:
+      - /opt/glitchtip-reporter:/opt/glitchtip-reporter:ro
     restart: unless-stopped
     env_file:
       - /opt/sites/getpersonalbrand/app.env
