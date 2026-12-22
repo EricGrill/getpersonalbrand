@@ -2,7 +2,7 @@ export const RESERVED_USERNAMES = new Set([
   "www", "app", "api", "admin", "cname", "mail", "site", "s", "d", "report",
   "login", "register", "dashboard", "editor", "settings", "analytics", "onboarding",
   "support", "help", "status", "blog", "auth", "account", "accounts", "contact",
-  "terms", "privacy", "legal", "abuse", "security", "billing", "pricing", "assets",
+  "names", "terms", "privacy", "legal", "abuse", "security", "billing", "pricing", "assets",
   "static", "cdn", "images", "uploads", "docs", "about", "logout", "signin",
   "signup", "signout", "reset-password", "forgot-password", "verify-email",
   "email", "ftp", "smtp", "imap", "pop", "ns1", "ns2", "autodiscover", "webmail",
