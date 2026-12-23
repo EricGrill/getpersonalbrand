@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-export const MARKETING_PATHS = ["/", "/names", "/privacy", "/terms", "/acceptable-use", "/register"] as const
+export const MARKETING_PATHS = ["/", "/names", "/pricing", "/faq", "/privacy", "/terms", "/acceptable-use", "/register"] as const
 export const MARKETING_EVENT_TYPES = ["page_view", "builder_start", "signup"] as const
 
 export const marketingTrackRequestSchema = z.object({
