@@ -19,12 +19,13 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  accounts                Account[]
-  sessions                Session[]
-  site                    Site?
-  passwordResetTokens     PasswordResetToken[]
-  emailVerificationTokens EmailVerificationToken[]
-  uploads                 Upload[]
+  accounts                 Account[]
+  sessions                 Session[]
+  site                     Site?
+  passwordResetTokens      PasswordResetToken[]
+  emailVerificationTokens  EmailVerificationToken[]
+  uploads                  Upload[]
+  marketingAnalyticsEvents MarketingAnalyticsEvent[]
 }
 
 model Account {
@@ -123,7 +124,10 @@ model MarketingAnalyticsEvent {
   country     String?
   deviceType  String?
   visitorHash String?
+  userId      String?
   timestamp   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([timestamp])
   @@index([eventType, timestamp])

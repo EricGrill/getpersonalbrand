@@ -9,11 +9,11 @@ export const metadata: Metadata = { title: "Marketing analytics | GetPersonalBra
 
 type PageProps = { searchParams: Promise<{ days?: string | string[] }> }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCard({ label, value, format }: { label: string; value: number; format?: (value: number) => string }) {
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-5">
       <p className="text-sm text-gray-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold text-gray-900">{value.toLocaleString()}</p>
+      <p className="mt-2 text-3xl font-bold text-gray-900">{format ? format(value) : value.toLocaleString()}</p>
     </div>
   )
 }
@@ -52,6 +52,16 @@ export default async function MarketingAnalyticsPage({ searchParams }: PageProps
           <StatCard label="Unique visitors" value={stats.totals.uniqueVisitors} />
           <StatCard label="Builder starts" value={stats.totals.builderStarts} />
           <StatCard label="Signups" value={stats.totals.signups} />
+        </section>
+
+        <section aria-labelledby="resume-link-stats">
+          <h2 id="resume-link-stats" className="text-lg font-semibold text-gray-900">Résumé link fake door</h2>
+          <p className="mt-1 text-sm text-gray-500">Distinct signed-in owners in the selected period.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <StatCard label="Owners who saw it" value={stats.resumeLink.ownersSeen} />
+            <StatCard label="Owners who clicked" value={stats.resumeLink.ownersClicked} />
+            <StatCard label="Owner click-through rate" value={stats.resumeLink.clickThroughRate} format={(rate) => `${(rate * 100).toFixed(1)}%`} />
+          </div>
         </section>
 
         <div className="grid gap-8 lg:grid-cols-2">

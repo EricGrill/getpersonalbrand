@@ -22,7 +22,7 @@ export type MarketingTrackResult =
 
 const ACCEPTED: MarketingTrackResult = { status: 202, body: { success: true } }
 
-export async function handleMarketingTrackEvent(req: Request, now: Date = new Date()): Promise<MarketingTrackResult> {
+export async function handleMarketingTrackEvent(req: Request, now: Date = new Date(), userId: string | null = null): Promise<MarketingTrackResult> {
   const read = await readJsonBody(req)
   if (!read.ok) {
     return read.status === 413
@@ -58,6 +58,7 @@ export async function handleMarketingTrackEvent(req: Request, now: Date = new Da
       country: countryFromHeaders(req.headers),
       deviceType: deviceType(userAgent),
       visitorHash: visitorHash({ ip, userAgent, siteId: MARKETING_ANALYTICS_ID, now, salt }),
+      userId: event.eventType === "resume_link_impression" || event.eventType === "resume_link_click" ? userId : null,
       timestamp: now,
     },
   })

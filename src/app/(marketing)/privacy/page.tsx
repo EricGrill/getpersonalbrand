@@ -46,6 +46,9 @@ export default function PrivacyPage() {
         <p>
           The GetPersonalBrand marketing site also uses our first-party, cookieless analytics. We count page views, builder-start clicks, and signups to understand which pages and referring sites bring visitors and conversions. Marketing analytics records the page path and the same limited visitor fields listed above. We do not store visitor IP addresses.
         </p>
+        <p>
+          When a signed-in owner sees or clicks the résumé-link feature preview on the dashboard, we store their account ID with that event. We use it to count distinct owners who saw and clicked the preview and to measure interest in the proposed feature. These account-linked events are deleted when the account is deleted.
+        </p>
       </LegalSection>
 
       <LegalSection title="3. Cookies and authentication">
