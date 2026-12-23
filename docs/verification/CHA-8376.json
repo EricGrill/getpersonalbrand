@@ -1,0 +1,99 @@
+{
+  "issue": "CHA-8376",
+  "checkedRevision": "d7f402bb8ce809270d5feb3d95ed1ac802b9ec2f",
+  "environment": "Local production build, Node 22, disposable PostgreSQL 16. No production changes or paid service calls.",
+  "checks": [
+    {
+      "command": "npx --no-install prisma generate",
+      "result": "passed"
+    },
+    {
+      "command": "DATABASE_URL=<disposable-postgres> npx --no-install prisma migrate deploy",
+      "result": "passed; three internal accounts and published snapshots verified against the database"
+    },
+    {
+      "command": "npm run lint",
+      "result": "passed; zero errors, one pre-existing unused JWT warning"
+    },
+    {
+      "command": "npm run typecheck",
+      "result": "passed"
+    },
+    {
+      "command": "CI=true DATABASE_URL=<disposable-postgres> TEST_DATABASE_URL=<disposable-postgres> npm test",
+      "result": "49 files and 592 tests passed; none skipped"
+    },
+    {
+      "command": "npm run build",
+      "result": "passed on Node 22"
+    },
+    {
+      "command": "NODE_PATH=<temporary-playwright-install>/node_modules node scripts/verify-template-gallery.mjs",
+      "result": "passed against localhost:38376; installed Chromium selected with PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "browser": {
+    "results": [
+      {
+        "route": "/site/gpb-example-designer",
+        "status": 200,
+        "template": "modern",
+        "labelled": true,
+        "imagesLoaded": true,
+        "mobileOverflow": false
+      },
+      {
+        "route": "/site/gpb-example-podcaster",
+        "status": 200,
+        "template": "bold",
+        "labelled": true,
+        "imagesLoaded": true,
+        "mobileOverflow": false
+      },
+      {
+        "route": "/site/gpb-example-engineer",
+        "status": 200,
+        "template": "classic",
+        "labelled": true,
+        "imagesLoaded": true,
+        "mobileOverflow": false
+      },
+      {
+        "route": "/templates",
+        "status": 200,
+        "navigationVerified": true,
+        "mobileOverflow": false
+      },
+      {
+        "route": "/",
+        "status": 200,
+        "navigationVerified": true,
+        "mobileOverflow": false
+      },
+      {
+        "route": "/features",
+        "status": 200,
+        "navigationVerified": true,
+        "mobileOverflow": false
+      }
+    ],
+    "sitemap": "passed",
+    "register": 200,
+    "browserErrors": []
+  },
+  "screenshots": [
+    "public/templates/modern.png",
+    "public/templates/bold.png",
+    "public/templates/classic.png"
+  ],
+  "limitations": [
+    "Production deployment and production smoke checks were not performed; the existing gated release applies the committed migration.",
+    "Use this template goes to /register; the visitor chooses the template in existing onboarding.",
+    "Intermittent Next Google-font build failures cleared on retry; the recorded final build passed."
+  ],
+  "integrationNote": "Merged current main and added the new sitemap pages to its marketing analytics route contract after its regression test identified the missing entries."
+}
