@@ -6,6 +6,7 @@ WORKDIR /app
 RUN apk add --no-cache openssl libc6-compat
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_APP_DOMAIN=getpersonalbrand.com \
+    NEXT_PUBLIC_GOOGLE_ANALYTICS_ID=G-YDL52ZJCT1 \
     NEXT_PUBLIC_SITE_URL_MODE=path
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
