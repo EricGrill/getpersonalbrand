@@ -4,6 +4,7 @@ import { use, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { signIn } from "next-auth/react"
+import { siteUrl } from "@/lib/site-url"
 import { GoogleSignIn } from "../_components/GoogleSignIn"
 
 const cleanUsername = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, "")
@@ -131,22 +132,20 @@ export default function RegisterPage({ searchParams }: { searchParams: Promise<{
               <label htmlFor="username" className="block text-sm font-medium text-gray-700">
                 Username
               </label>
-              <div className="mt-1 flex rounded-md shadow-sm">
-                <input
-                  id="username"
-                  name="username"
-                  type="text"
-                  required
-                  value={formData.username}
-                  onChange={handleChange}
-                  placeholder="yourname"
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                />
-                <span className="inline-flex items-center px-3 rounded-r-md border border-l-0 border-gray-300 bg-gray-50 text-gray-500 text-sm">
-                  .getpersonalbrand.com
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
+              <input
+                id="username"
+                name="username"
+                type="text"
+                required
+                value={formData.username}
+                onChange={handleChange}
+                placeholder="yourname"
+                aria-describedby="username-hint"
+                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+              />
+              <p id="username-hint" className="mt-1 text-xs text-gray-500 break-all">
+                Your page: {siteUrl(formData.username || "yourname").replace(/^https?:\/\//, "")}
+                <br />
                 Lowercase letters, numbers, and hyphens only
               </p>
             </div>
