@@ -92,6 +92,14 @@ function readBlob(blob: Blob): Promise<string> {
 }
 
 describe("PublicSite", () => {
+  it("labels only internal demo sites as fictional examples", () => {
+    const { rerender } = render(<PublicSite site={{ ...site, id: "gpb-internal-example-modern" }} />)
+    expect(screen.getByText("Example site made with GetPersonalBrand")).toBeTruthy()
+    expect(screen.getByText(/Fictional persona and sample work/)).toBeTruthy()
+    rerender(<PublicSite site={site} />)
+    expect(screen.queryByText("Example site made with GetPersonalBrand")).toBeNull()
+  })
+
   it("sends one page_view on load, including in StrictMode", async () => {
     const { rerender } = render(
       <StrictMode>

@@ -4,7 +4,7 @@ export interface Template {
   id: string
   name: string
   description: string
-  preview: string // Placeholder - would be image URL
+  preview: string // Screenshot of the published fictional example
   theme: SiteTheme
   blocks: Block[]
 }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 import { revalidateTag, unstable_cache } from "next/cache"
 import type { Prisma } from "@prisma/client"
+import { appUrl } from "@/lib/site-url"
+import { isDemoSite } from "@/lib/demo-sites"
 import { prisma } from "@/lib/prisma"
 import { Block, DEFAULT_THEME, SiteTheme } from "@/types/blocks"
 
@@ -39,6 +41,21 @@ export interface PublicSiteData {
   domain?: string
 }
 
+// Built-in artwork follows the current app origin, including local/preview hosts.
+// Customer image URLs are left untouched.
+function exampleContent(siteId: string, blocks: Block[]): Block[] {
+  if (!isDemoSite(siteId)) return blocks
+  const imageUrl = (url: string | null) => url?.startsWith("https://getpersonalbrand.com/examples/")
+    ? appUrl(new URL(url).pathname) : url
+  return blocks.map((block) => {
+    if (block.type === "hero") return { ...block, data: { ...block.data, imageUrl: imageUrl(block.data.imageUrl) } }
+    if (block.type === "portfolio") return {
+      ...block, data: { ...block.data, projects: block.data.projects.map((project) => ({ ...project, imageUrl: imageUrl(project.imageUrl) })) },
+    }
+    return block
+  })
+}
+
 function toPublicSite(site: PublicSiteRecord, domain?: string): PublicSiteData | null {
   if (!site.published || site.suspendedAt || site.user.disabledAt) {
     return null
@@ -51,7 +68,7 @@ function toPublicSite(site: PublicSiteRecord, domain?: string): PublicSiteData |
     id: site.id,
     username: site.user.username,
     name: site.user.name,
-    content: Array.isArray(snapshotContent) ? (snapshotContent as unknown as Block[]) : [],
+    content: exampleContent(site.id, Array.isArray(snapshotContent) ? (snapshotContent as unknown as Block[]) : []),
     theme: (snapshotTheme as unknown as SiteTheme | null) || DEFAULT_THEME,
     createdAt: site.createdAt.toISOString(),
     publishedAt: site.publishedAt?.toISOString() ?? null,
@@ -141,8 +158,11 @@ export function getPublicSiteHero(site: PublicSiteData): {
 }
 
 export function getPublicSiteMetadata(site: PublicSiteData, canonical: string): Metadata {
-  const { name, headline, description } = getPublicSiteHero(site)
-  const title = headline ? `${name} | ${headline}` : name
+  const { name, headline, description: heroDescription } = getPublicSiteHero(site)
+  const example = isDemoSite(site.id)
+  const description = example ? `Fictional example site made with GetPersonalBrand. ${heroDescription}` : heroDescription
+  const profileTitle = headline ? `${name} | ${headline}` : name
+  const title = example ? `Example: ${profileTitle}` : profileTitle
   const isNewSite = Date.now() - new Date(site.createdAt).getTime() < 24 * 60 * 60 * 1000
   const canonicalUrl = new URL(canonical)
   const shareImagePath = site.domain

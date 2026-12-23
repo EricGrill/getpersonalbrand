@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import { SiteRenderer } from "@/components/site/SiteRenderer"
+import { isDemoSite } from "@/lib/demo-sites"
 import { appUrl } from "@/lib/site-url"
 import type { PublicSiteData } from "@/lib/public-site"
 
@@ -55,6 +56,12 @@ export function PublicSite({ site }: { site: PublicSiteData }) {
 
   return (
     <div className="min-h-screen bg-white">
+      {isDemoSite(site.id) && (
+        <aside className="border-b border-[#173f35]/15 bg-[#d8ff8d] px-4 py-4 text-center text-sm text-[#173f35]">
+          <p className="font-bold">Example site made with GetPersonalBrand</p>
+          <p className="mt-1">Fictional persona and sample work, not a real customer. <a href={appUrl("/templates")} className="font-bold underline">Explore all templates</a></p>
+        </aside>
+      )}
       <SiteRenderer
         blocks={site.content}
         theme={site.theme}

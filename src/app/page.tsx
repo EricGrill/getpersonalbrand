@@ -67,7 +67,7 @@ function SitePreview() {
   return (
     <div className="relative mx-auto w-full max-w-[520px] lg:mr-0">
       <div className="absolute -left-5 top-16 hidden -rotate-6 rounded-2xl bg-[#d8ff8d] px-4 py-3 text-xs font-extrabold uppercase tracking-[0.12em] text-[#173f35] shadow-sm sm:block">
-        Made by you
+        Illustrative mockup
       </div>
       <div className="overflow-hidden rounded-[24px] border border-[#173f35]/15 bg-white shadow-[0_30px_80px_rgba(23,63,53,0.16)]">
         <div className="flex h-11 items-center gap-1.5 border-b border-[#173f35]/10 bg-[#fbfcf9] px-4">
@@ -75,7 +75,7 @@ function SitePreview() {
           <span className="size-2 rounded-full bg-[#f5d976]" />
           <span className="size-2 rounded-full bg-[#a9d995]" />
           <div className="mx-auto flex h-6 w-2/3 items-center justify-center rounded-md bg-[#eef1eb] text-[9px] font-medium text-[#6d7d75]">
-            mayachen.com
+            Fictional example: Maya Chen
           </div>
         </div>
         <div className="bg-[#f4efe7] p-5 sm:p-7">
@@ -128,7 +128,7 @@ function SitePreview() {
         <span className="flex size-6 items-center justify-center rounded-full bg-[#d8ff8d]">
           <Check className="size-3.5" strokeWidth={3} />
         </span>
-        Published and ready to share
+        An illustration of a personal site
       </div>
     </div>
   )
@@ -156,6 +156,7 @@ export default function HomePage() {
               </p>
               <div className="mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
                 <StartLink />
+                <Link href="/templates" className="font-bold underline underline-offset-4">Explore templates and live examples</Link>
                 <p className="text-xs font-semibold leading-5 text-[#6b7e74]">
                   Free to build and publish.
                   <br className="hidden sm:block" /> No credit card required.

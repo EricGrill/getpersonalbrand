@@ -16,24 +16,25 @@ export async function MarketingHeader() {
 
   return (
     <header className="border-b border-[#173f35]/10 bg-[#f7f8f2]/95">
-      <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto flex min-h-[76px] flex-wrap gap-3 py-3 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
         <Link href="/" className="flex items-center gap-3" aria-label="GetPersonalBrand home">
           <BrandMark />
-          <span className="hidden text-[15px] font-extrabold tracking-[-0.03em] text-[#173f35] min-[420px]:inline">
+          <span className="text-[15px] font-extrabold tracking-[-0.03em] text-[#173f35]">
             GetPersonalBrand
           </span>
         </Link>
-        <nav className="flex items-center gap-1 sm:gap-5" aria-label="Main navigation">
+        <nav className="flex w-full flex-wrap items-center justify-between gap-1 sm:w-auto sm:gap-3" aria-label="Main navigation">
+          <Link href="/templates" className="rounded-full px-2 py-2 text-xs sm:text-sm font-semibold text-[#173f35] hover:bg-[#173f35]/5">Templates</Link>
           <Link
             href="/names"
-            className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
+            className="whitespace-nowrap rounded-full px-2 py-2 text-xs sm:text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
           >
             Find a name
           </Link>
           {session ? (
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-full bg-[#173f35] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#24594b]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#173f35] px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition hover:bg-[#24594b]"
             >
               Dashboard
               <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -42,13 +43,13 @@ export async function MarketingHeader() {
             <>
               <Link
                 href="/login"
-                className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
+                className="whitespace-nowrap rounded-full px-2 py-2 text-xs sm:text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
               >
                 Sign in
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#173f35] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#24594b] sm:px-5"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#173f35] px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition hover:bg-[#24594b] sm:px-5"
               >
                 Start free
                 <ArrowUpRight className="hidden size-4 sm:block" aria-hidden="true" />
