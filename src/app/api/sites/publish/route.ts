@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma"
 import { rateLimit } from "@/lib/rate-limit"
 import { siteContentSchema } from "@/lib/validation/site-content"
 import { readJson, requestError } from "@/lib/validation/request"
+import { revalidatePublicSite } from "@/lib/public-site"
 
 const publishSchema = z.strictObject({ published: z.boolean() })
 
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
     }
     revalidatePath(`/s/${session.user.username}`)
     revalidatePath("/s/_custom")
+    revalidatePublicSite(session.user.username)
     return NextResponse.json({ success: true, published })
   } catch (error) {
     return requestError(error, "Failed to update publication. Please try again.")

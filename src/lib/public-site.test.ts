@@ -214,6 +214,35 @@ describe("public metadata and cache invalidation", () => {
     })
   })
 
+  it("serves exact custom search text and keeps blank values on Hero defaults", () => {
+    const customTheme = {
+      ...publishedTheme,
+      search: { title: "Ada Lovelace, product designer in Austin", description: "Custom search description.", showInSearch: true },
+    }
+    const metadata = getPublicSiteMetadata({ ...publicSite, theme: customTheme }, "https://ada.example.com")
+
+    expect(metadata.title).toBe("Ada Lovelace, product designer in Austin")
+    expect(metadata.description).toBe("Custom search description.")
+    expect(metadata.openGraph).toMatchObject({ title: "Ada Lovelace, product designer in Austin", description: "Custom search description." })
+    expect(metadata.twitter).toMatchObject({ title: "Ada Lovelace, product designer in Austin", description: "Custom search description." })
+
+    const defaults = getPublicSiteMetadata({
+      ...publicSite,
+      theme: { ...publishedTheme, search: { title: "", description: "", showInSearch: true } },
+    }, "https://ada.example.com")
+    expect(defaults.title).toBe("Ada Lovelace | Computing pioneer")
+    expect(defaults.description).toBe("Mathematician and writer.")
+  })
+
+  it("uses noindex,nofollow whenever search visibility is switched off", () => {
+    const metadata = getPublicSiteMetadata({
+      ...publicSite,
+      theme: { ...publishedTheme, search: { title: "", description: "", showInSearch: false } },
+    }, "https://ada.example.com")
+
+    expect(metadata.robots).toEqual({ index: false, follow: false })
+  })
+
   it("marks sites younger than 24 hours noindex", () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-11-28T12:00:00Z"))

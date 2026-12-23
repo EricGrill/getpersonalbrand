@@ -78,10 +78,17 @@ export type Block =
   | ContactBlock
   | DividerBlock
 
+export interface SiteSearchSettings {
+  title: string
+  description: string
+  showInSearch: boolean
+}
+
 export interface SiteTheme {
   primaryColor: string
   font: string
   template: string
+  search?: SiteSearchSettings
 }
 
 export interface SiteContent {

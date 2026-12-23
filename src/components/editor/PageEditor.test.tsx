@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { PageEditor } from "./PageEditor"
 import { Block, DEFAULT_THEME } from "@/types/blocks"
@@ -138,6 +138,42 @@ describe("PageEditor draft workflow", () => {
     expect(screen.getByRole("alert").textContent).toBe("Try publishing again")
     expect(screen.getByText("You have unpublished changes")).toBeTruthy()
     expect(screen.getByRole("status", { name: "Draft save status" }).textContent).toBe("Saved")
+  })
+
+  it("edits and previews search settings, then autosaves them in theme JSON", async () => {
+    const options = props()
+    render(<PageEditor {...options} />)
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }))
+
+    const title = screen.getByLabelText("Search title") as HTMLInputElement
+    const description = screen.getByLabelText("Search description") as HTMLTextAreaElement
+    const visibility = screen.getByRole("switch", { name: "Show my site in search engines" })
+    expect(title.placeholder).toBe("Initial name | Headline")
+    expect(title.maxLength).toBe(60)
+    expect(description.placeholder).toBe("Bio")
+    expect(description.maxLength).toBe(160)
+    expect(visibility.getAttribute("aria-checked")).toBe("true")
+    expect(screen.getByText("Initial name | Headline")).toBeTruthy()
+    expect(screen.getByText("New sites stay out of search for their first 24 hours.")).toBeTruthy()
+
+    fireEvent.change(title, { target: { value: "Initial name, designer in Austin" } })
+    fireEvent.change(description, { target: { value: "A custom search description." } })
+    fireEvent.click(visibility)
+
+    expect(visibility.getAttribute("aria-checked")).toBe("false")
+    const preview = screen.getByLabelText("Search result preview")
+    expect(within(preview).getByText("Initial name, designer in Austin")).toBeTruthy()
+    expect(within(preview).getByText("A custom search description.")).toBeTruthy()
+    expect(screen.getByText(/Your site will use noindex,nofollow/)).toBeTruthy()
+    await tick()
+    expect(options.onSave).toHaveBeenCalledWith(expect.any(Array), {
+      ...DEFAULT_THEME,
+      search: {
+        title: "Initial name, designer in Austin",
+        description: "A custom search description.",
+        showInSearch: false,
+      },
+    })
   })
 
   it("offers add, move, and delete buttons", async () => {

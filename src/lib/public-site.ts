@@ -3,6 +3,7 @@ import { revalidateTag, unstable_cache } from "next/cache"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { Block, DEFAULT_THEME, SiteTheme } from "@/types/blocks"
+import { getSearchDefaults, showsSiteInSearch } from "@/lib/search-settings"
 
 export const PUBLIC_SITE_REVALIDATE_SECONDS = 60
 export const PUBLIC_SITEMAP_CACHE_TAG = "public-sitemap"
@@ -131,19 +132,17 @@ export function getPublicSiteHero(site: PublicSiteData): {
   headline: string
   description: string
 } {
-  const hero = site.content.find((block) => block.type === "hero")
-  const heroData = hero?.type === "hero" ? hero.data : null
-  const name = heroData?.name.trim() || site.name?.trim() || site.username
-  const headline = heroData?.headline.trim() || ""
-  const description = heroData?.bio.trim() || headline || `${name} on GetPersonalBrand`
-
-  return { name, headline, description: description.slice(0, 160) }
+  const { name, headline, description } = getSearchDefaults(site.content, site.name, site.username)
+  return { name, headline, description }
 }
 
 export function getPublicSiteMetadata(site: PublicSiteData, canonical: string): Metadata {
-  const { name, headline, description } = getPublicSiteHero(site)
-  const title = headline ? `${name} | ${headline}` : name
+  const { name, headline, description: defaultDescription } = getPublicSiteHero(site)
+  const defaultTitle = headline ? `${name} | ${headline}` : name
+  const title = site.theme.search?.title.trim() || defaultTitle
+  const description = site.theme.search?.description.trim() || defaultDescription
   const isNewSite = Date.now() - new Date(site.createdAt).getTime() < 24 * 60 * 60 * 1000
+  const showInSearch = showsSiteInSearch(site.theme) && !isNewSite
   const canonicalUrl = new URL(canonical)
   const shareImagePath = site.domain
     ? "/opengraph-image"
@@ -155,7 +154,7 @@ export function getPublicSiteMetadata(site: PublicSiteData, canonical: string): 
     title,
     description,
     alternates: { canonical },
-    robots: { index: !isNewSite, follow: !isNewSite },
+    robots: { index: showInSearch, follow: showInSearch },
     openGraph: {
       title,
       description,

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getServerSession } from "next-auth"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { prisma } from "@/lib/prisma"
 import { rateLimit } from "@/lib/rate-limit"
 import { createBlock, DEFAULT_THEME } from "@/types/blocks"
@@ -10,7 +10,7 @@ import { POST as publish } from "./publish/route"
 import { POST as onboard } from "../onboarding/complete/route"
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }))
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn() }))
 vi.mock("@/lib/prisma", () => ({ prisma: {
@@ -36,6 +36,34 @@ describe("draft and publication routes", () => {
     expect(response.status).toBe(200)
     expect(prisma.site.update).toHaveBeenCalledWith({ where: { userId: "owner" }, data: { content: body.blocks, theme: body.theme } })
     expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it("publishes changed search controls on save without publishing other draft edits", async () => {
+    const publishedTheme = { ...DEFAULT_THEME, primaryColor: "#123456" }
+    vi.mocked(prisma.site.findUnique).mockResolvedValue({
+      id: "owner-site", published: true, theme: publishedTheme, publishedTheme,
+    } as never)
+    const body = {
+      ...payload(),
+      theme: {
+        ...DEFAULT_THEME,
+        primaryColor: "#abcdef",
+        search: { title: "Custom title", description: "Custom description", showInSearch: false },
+      },
+    }
+
+    expect((await save(request(body))).status).toBe(200)
+    expect(prisma.site.update).toHaveBeenCalledWith({
+      where: { userId: "owner" },
+      data: {
+        content: body.blocks,
+        theme: body.theme,
+        publishedTheme: { ...publishedTheme, search: body.theme.search },
+      },
+    })
+    expect(revalidatePath).not.toHaveBeenCalled()
+    expect(revalidateTag).toHaveBeenCalledWith("public-site:username:alice", "max")
+    expect(revalidateTag).toHaveBeenCalledWith("public-sitemap", "max")
   })
 
   it("publishes the saved draft snapshot, not caller-supplied content", async () => {

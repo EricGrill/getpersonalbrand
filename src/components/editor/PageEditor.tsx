@@ -219,7 +219,7 @@ export function PageEditor({
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setShowThemePanel(!showThemePanel)} aria-expanded={showThemePanel}
             className="flex items-center gap-1 p-2 rounded-lg text-gray-700 hover:bg-gray-100">
-            <Settings className="w-4 h-4" />Theme
+            <Settings className="w-4 h-4" />Settings
           </button>
           {onDraftPreview && <button onClick={() => void handleDraftPreview()} disabled={saving || publishing}
             className="flex items-center gap-1 p-2 rounded-lg text-gray-700 hover:bg-gray-100 disabled:opacity-50">
@@ -241,7 +241,7 @@ export function PageEditor({
             onDeleteBlock={handleDeleteBlock} onMoveBlock={handleMoveBlock} />
           <DragOverlay>{activeId?.startsWith("new-") ? <div className="bg-white p-4 rounded-lg shadow-lg border border-blue-300">Dragging block</div> : null}</DragOverlay>
         </DndContext>
-        {showThemePanel && <ThemePanel theme={theme} onUpdate={handleThemeUpdate} />}
+        {showThemePanel && <ThemePanel theme={theme} blocks={blocks} username={username} onUpdate={handleThemeUpdate} />}
       </div>
       {onPublish && <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white p-3">
         <p className="text-sm text-gray-600">{unpublished ? "You have unpublished changes" : "Site is live"}</p>

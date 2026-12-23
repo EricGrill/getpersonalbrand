@@ -52,6 +52,15 @@ describe("site content validation", () => {
     expect(themeSchema.safeParse({ ...DEFAULT_THEME, font: "a".repeat(101) }).success).toBe(false)
   })
 
+  it("validates optional search controls and their character limits", () => {
+    const search = { title: "A".repeat(60), description: "B".repeat(160), showInSearch: false }
+    expect(siteContentSchema.safeParse({ ...content(), theme: { ...DEFAULT_THEME, search } }).success).toBe(true)
+    expect(themeSchema.safeParse({ ...DEFAULT_THEME, search: { ...search, title: "A".repeat(61) } }).success).toBe(false)
+    expect(themeSchema.safeParse({ ...DEFAULT_THEME, search: { ...search, description: "B".repeat(161) } }).success).toBe(false)
+    expect(themeSchema.safeParse({ ...DEFAULT_THEME, search: { ...search, showInSearch: "no" } }).success).toBe(false)
+    expect(themeSchema.safeParse({ ...DEFAULT_THEME, search: { ...search, unknown: true } }).success).toBe(false)
+  })
+
   it("enforces total UTF-8 size even when individual strings fit", () => {
     const blocks = Array.from({ length: 10 }, (_, i) => ({ id: String(i), type: "about", data: { title: "", content: "界".repeat(10000) } }))
     expect(siteContentSchema.safeParse({ blocks, theme: DEFAULT_THEME }).success).toBe(false)

@@ -62,6 +62,11 @@ export const themeSchema = z.strictObject({
   primaryColor: z.string().regex(/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i, "Choose a valid hex colour"),
   font: z.string().min(1).max(100),
   template: z.enum(["modern", "bold", "classic"]),
+  search: z.strictObject({
+    title: z.string().max(60),
+    description: z.string().max(160),
+    showInSearch: z.boolean(),
+  }).optional(),
 })
 
 export const siteContentSchema = z.strictObject({ blocks: blocksSchema, theme: themeSchema })
