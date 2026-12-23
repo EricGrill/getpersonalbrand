@@ -4,6 +4,8 @@ import { BrandMark } from "./marketing-header"
 const links = [
   { href: "/", label: "Home" },
   { href: "/names", label: "Name finder" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/faq", label: "FAQ" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/acceptable-use", label: "Acceptable use" },
@@ -18,7 +20,7 @@ export function MarketingFooter() {
             <BrandMark />
             <span className="text-sm font-extrabold tracking-[-0.02em]">GetPersonalBrand</span>
           </Link>
-          <nav className="flex flex-wrap gap-x-6 gap-y-3" aria-label="Legal navigation">
+          <nav className="flex flex-wrap gap-x-6 gap-y-3" aria-label="Footer navigation">
             {links.map((link) => (
               <Link
                 key={link.href}
