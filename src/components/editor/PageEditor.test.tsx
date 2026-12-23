@@ -9,7 +9,7 @@ const hero: Block = { id: "hero", type: "hero", data: { name: "Initial name", he
 const about: Block = { id: "about", type: "about", data: { title: "About", content: "My story" } }
 const props = () => ({ initialBlocks: [hero, about], initialTheme: DEFAULT_THEME,
   initialPublishedBlocks: [hero, about], initialPublishedTheme: DEFAULT_THEME,
-  isPublished: true, onSave: vi.fn().mockResolvedValue(undefined), onPublish: vi.fn().mockResolvedValue(undefined),
+  isPublished: true, onSave: vi.fn().mockResolvedValue(undefined), onPublish: vi.fn().mockResolvedValue({ live: true }),
   onPreview: vi.fn(), onDraftPreview: vi.fn().mockReturnValue({ navigate: vi.fn(), close: vi.fn() }), username: "test" })
 
 beforeEach(() => vi.useFakeTimers())
@@ -85,6 +85,20 @@ describe("PageEditor draft workflow", () => {
     expect(options.onPublish).toHaveBeenCalledWith(true)
     expect(options.onSave.mock.invocationCallOrder[0]).toBeLessThan(options.onPublish.mock.invocationCallOrder[0])
     expect(screen.queryByText("You have unpublished changes")).toBeNull()
+    expect(screen.getByText("Live: checked just now")).toBeTruthy()
+  })
+
+  it("shows a delayed-cache message and retry when the public page is not live yet", async () => {
+    const options = props()
+    options.onPublish.mockResolvedValueOnce({ live: false }).mockResolvedValueOnce({ live: true })
+    render(<PageEditor {...options} />)
+    rename("Publish this")
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Publish" })))
+    expect(screen.getByText("Saved; the public page can take up to a minute")).toBeTruthy()
+    expect(screen.queryByText("Live: checked just now")).toBeNull()
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })))
+    expect(options.onPublish).toHaveBeenCalledTimes(2)
+    expect(screen.getByText("Live: checked just now")).toBeTruthy()
   })
 
   it("does not publish or open draft preview after a failed save", async () => {
@@ -116,7 +130,7 @@ describe("PageEditor draft workflow", () => {
   it("keeps newer edits unpublished when they arrive during a publish request", async () => {
     let resolve!: () => void
     const options = props()
-    options.onPublish.mockImplementationOnce(() => new Promise<void>((done) => { resolve = done }))
+    options.onPublish.mockImplementationOnce(() => new Promise<{ live: boolean }>((done) => { resolve = () => done({ live: true }) }))
     render(<PageEditor {...options} />)
     rename("Published version")
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Publish" })))

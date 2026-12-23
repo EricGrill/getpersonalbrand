@@ -8,14 +8,20 @@ import { MAX_SITE_CONTENT_BYTES } from "@/lib/validation/site-content"
 import { POST as save } from "./save/route"
 import { POST as publish } from "./publish/route"
 import { POST as onboard } from "../onboarding/complete/route"
+import { confirmPublicSiteLive, revalidatePublicSite } from "@/lib/public-site"
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }))
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn() }))
+vi.mock("@/lib/public-site", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/public-site")>("@/lib/public-site")
+  return { ...actual, revalidatePublicSite: vi.fn(), confirmPublicSiteLive: vi.fn() }
+})
 vi.mock("@/lib/prisma", () => ({ prisma: {
   site: { findUnique: vi.fn(), update: vi.fn(), upsert: vi.fn() },
   user: { findUnique: vi.fn() },
+  domain: { findMany: vi.fn() },
 } }))
 
 const payload = () => ({ blocks: [createBlock("hero")], theme: DEFAULT_THEME })
@@ -27,6 +33,8 @@ beforeEach(() => {
   vi.mocked(rateLimit).mockResolvedValue({ ok: true, remaining: 10 })
   vi.mocked(prisma.site.findUnique).mockResolvedValue({ id: "owner-site", content: [], theme: DEFAULT_THEME } as never)
   vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "owner" } as never)
+  vi.mocked(prisma.domain.findMany).mockResolvedValue([{ domain: "alice.example.com" }] as never)
+  vi.mocked(confirmPublicSiteLive).mockResolvedValue(true)
 })
 
 describe("draft and publication routes", () => {
@@ -47,14 +55,38 @@ describe("draft and publication routes", () => {
     expect(prisma.site.update).toHaveBeenCalledWith({ where: { userId: "owner" }, data: { published: true, publishedContent: draft.blocks, publishedTheme: draft.theme, publishedAt: expect.any(Date) } })
     expect(revalidatePath).toHaveBeenCalledWith("/s/alice")
     expect(revalidatePath).toHaveBeenCalledWith("/s/_custom")
+    expect(revalidatePublicSite).toHaveBeenCalledWith("alice", ["alice.example.com"])
+    expect(confirmPublicSiteLive).toHaveBeenCalledWith({
+      username: "alice",
+      domains: ["alice.example.com"],
+      published: true,
+    })
+    expect(await response.json()).toMatchObject({ success: true, published: true, live: true })
   })
 
   it("unpublishes without destroying the snapshot, even with an invalid draft", async () => {
     vi.mocked(prisma.site.findUnique).mockResolvedValue({ content: "bad", theme: {} } as never)
-    expect((await publish(request({ published: false }))).status).toBe(200)
+    const response = await publish(request({ published: false }))
+    expect(response.status).toBe(200)
     expect(prisma.site.update).toHaveBeenCalledWith({ where: { userId: "owner" }, data: { published: false } })
     expect(revalidatePath).toHaveBeenCalledWith("/s/alice")
     expect(revalidatePath).toHaveBeenCalledWith("/s/_custom")
+    expect(revalidatePublicSite).toHaveBeenCalledWith("alice", ["alice.example.com"])
+    expect(confirmPublicSiteLive).toHaveBeenCalledWith({
+      username: "alice",
+      domains: ["alice.example.com"],
+      published: false,
+    })
+    expect(await response.json()).toMatchObject({ success: true, published: false, live: true })
+  })
+
+  it("returns live false when the public page has not caught up yet", async () => {
+    const draft = payload()
+    vi.mocked(prisma.site.findUnique).mockResolvedValue({ content: draft.blocks, theme: draft.theme } as never)
+    vi.mocked(confirmPublicSiteLive).mockResolvedValueOnce(false)
+    const response = await publish(request({ published: true }))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ success: true, published: true, live: false })
   })
 
   it("refuses to publish invalid persisted draft content", async () => {
@@ -65,11 +97,19 @@ describe("draft and publication routes", () => {
 
   it("onboarding publishes the first version using the session owner", async () => {
     const body = payload()
-    expect((await onboard(request(body))).status).toBe(200)
+    const response = await onboard(request(body))
+    expect(response.status).toBe(200)
     const data = { content: body.blocks, theme: body.theme, publishedContent: body.blocks, publishedTheme: body.theme, publishedAt: expect.any(Date), published: true }
     expect(prisma.site.upsert).toHaveBeenCalledWith({ where: { userId: "owner" }, create: { userId: "owner", ...data }, update: data })
     expect(revalidatePath).toHaveBeenCalledWith("/s/alice")
     expect(revalidatePath).toHaveBeenCalledWith("/s/_custom")
+    expect(revalidatePublicSite).toHaveBeenCalledWith("alice", ["alice.example.com"])
+    expect(confirmPublicSiteLive).toHaveBeenCalledWith({
+      username: "alice",
+      domains: ["alice.example.com"],
+      published: true,
+    })
+    expect(await response.json()).toMatchObject({ success: true, live: true })
   })
 
   it.each([["save", save, payload()], ["publish", publish, { published: true }], ["onboard", onboard, payload()]] as const)("%s rejects attempts to select another user's site", async (_, handler, body) => {

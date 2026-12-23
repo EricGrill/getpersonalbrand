@@ -20,7 +20,7 @@ interface PageEditorProps {
   initialPublishedTheme?: SiteTheme | null
   isPublished?: boolean
   onSave: (blocks: Block[], theme: SiteTheme) => Promise<void>
-  onPublish?: (published: boolean) => Promise<void>
+  onPublish?: (published: boolean) => Promise<{ live?: boolean } | void>
   onPreview: () => void
   onDraftPreview?: () => { navigate: () => void; close: () => void } | null
   username: string
@@ -38,6 +38,7 @@ export function PageEditor({
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [published, setPublished] = useState(isPublished)
+  const [liveCheck, setLiveCheck] = useState<"idle" | "confirmed" | "stale">("idle")
   const serialized = JSON.stringify({ blocks, theme })
   const [savedKey, setSavedKey] = useState(serialized)
   const [publishedKey, setPublishedKey] = useState(
@@ -186,9 +187,10 @@ export function PageEditor({
       if (nextPublished && snapshot !== currentRef.current.key) {
         throw new Error("Changes were made while saving. Publish again to include them.")
       }
-      await onPublish(nextPublished)
+      const result = await onPublish(nextPublished)
       setPublished(nextPublished)
       if (nextPublished) setPublishedKey(snapshot)
+      setLiveCheck(result && result.live === true ? "confirmed" : "stale")
     } catch (cause) {
       reportError(cause)
     } finally {
@@ -244,8 +246,18 @@ export function PageEditor({
         {showThemePanel && <ThemePanel theme={theme} onUpdate={handleThemeUpdate} />}
       </div>
       {onPublish && <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white p-3">
-        <p className="text-sm text-gray-600">{unpublished ? "You have unpublished changes" : "Site is live"}</p>
+        <p className="text-sm text-gray-600">{
+          liveCheck === "stale"
+            ? "Saved; the public page can take up to a minute"
+            : liveCheck === "confirmed" && published && !unpublished
+              ? "Live: checked just now"
+              : unpublished
+                ? "You have unpublished changes"
+                : "Site is live"
+        }</p>
         <div className="flex gap-2">
+          {liveCheck === "stale" && <button onClick={() => void handlePublish(published)} disabled={saving || publishing}
+            className="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 disabled:opacity-50">Retry</button>}
           {published && <button onClick={() => void handlePublish(false)} disabled={saving || publishing}
             className="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 disabled:opacity-50">Unpublish</button>}
           <button onClick={() => void handlePublish(true)} disabled={saving || publishing || !unpublished}
