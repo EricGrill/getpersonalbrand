@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { listNewestSites, listOpenReports, requireAdmin, searchSites } from "@/lib/admin"
 import { siteUrl } from "@/lib/site-url"
 import { REASON_LABELS, type ReportReason } from "@/app/report/reasons"
@@ -74,7 +75,12 @@ export default async function AdminPage({ searchParams }: PageProps) {
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-        <h1 className="text-2xl font-bold text-gray-900">Admin</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold text-gray-900">Admin</h1>
+          <Link href="/admin/analytics" className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">
+            Marketing analytics
+          </Link>
+        </div>
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-gray-900">Open reports ({reports.length})</h2>
