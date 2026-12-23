@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 import { SessionProvider } from "@/components/providers/SessionProvider"
+import { GoogleAnalytics } from "@/components/analytics/google-analytics"
 import { MarketingAnalytics } from "@/components/analytics/marketing-analytics"
 
 const inter = Inter({
@@ -58,6 +59,7 @@ export default function RootLayout({
       <body className={`${inter.variable} font-sans antialiased`}>
         <SessionProvider>{children}</SessionProvider>
         <MarketingAnalytics />
+        <GoogleAnalytics measurementId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} />
       </body>
     </html>
   )
