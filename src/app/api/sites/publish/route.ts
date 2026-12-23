@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma"
 import { rateLimit } from "@/lib/rate-limit"
 import { siteContentSchema } from "@/lib/validation/site-content"
 import { readJson, requestError } from "@/lib/validation/request"
+import { confirmPublicSiteLive, listVerifiedSiteDomains, revalidatePublicSite } from "@/lib/public-site"
 
 const publishSchema = z.strictObject({ published: z.boolean() })
 
@@ -36,9 +37,13 @@ export async function POST(req: Request) {
     } else {
       await prisma.site.update({ where: { userId: session.user.id }, data: { published: false } })
     }
-    revalidatePath(`/s/${session.user.username}`)
+    const username = session.user.username
+    const domains = await listVerifiedSiteDomains(session.user.id)
+    revalidatePath(`/s/${username}`)
     revalidatePath("/s/_custom")
-    return NextResponse.json({ success: true, published })
+    revalidatePublicSite(username, domains)
+    const live = await confirmPublicSiteLive({ username, domains, published })
+    return NextResponse.json({ success: true, published, live })
   } catch (error) {
     return requestError(error, "Failed to update publication. Please try again.")
   }

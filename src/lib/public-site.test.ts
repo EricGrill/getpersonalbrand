@@ -212,6 +212,7 @@ describe("public metadata and cache invalidation", () => {
       card: "summary_large_image",
       images: ["https://ada.example.com/opengraph-image"],
     })
+    expect(metadata.other).toMatchObject({ "gpb-published-at": "2026-11-27T12:00:00.000Z" })
   })
 
   it("marks sites younger than 24 hours noindex", () => {

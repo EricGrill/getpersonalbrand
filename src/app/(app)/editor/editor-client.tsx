@@ -37,11 +37,14 @@ export function EditorClient({ username, initialBlocks, initialTheme,
   }
 
   const handlePublish = useCallback(async (published: boolean) => {
-    await checkResponse(await fetch("/api/sites/publish", {
+    const response = await fetch("/api/sites/publish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ published }),
-    }))
+    })
+    await checkResponse(response)
+    const result = await response.json().catch(() => null)
+    return { live: result?.live === true }
   }, [])
 
   const handleDraftPreview = () => {

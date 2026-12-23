@@ -2,7 +2,10 @@ import type { Metadata } from "next"
 import { revalidateTag, unstable_cache } from "next/cache"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { siteUrl } from "@/lib/site-url"
 import { Block, DEFAULT_THEME, SiteTheme } from "@/types/blocks"
+
+export const PUBLIC_SITE_PUBLISHED_AT_META = "gpb-published-at"
 
 export const PUBLIC_SITE_REVALIDATE_SECONDS = 60
 export const PUBLIC_SITEMAP_CACHE_TAG = "public-sitemap"
@@ -177,5 +180,52 @@ export function getPublicSiteMetadata(site: PublicSiteData, canonical: string): 
       description,
       images: [shareImageUrl],
     },
+    other: site.publishedAt ? { [PUBLIC_SITE_PUBLISHED_AT_META]: site.publishedAt } : undefined,
   }
+}
+
+export async function listVerifiedSiteDomains(userId: string): Promise<string[]> {
+  const domains = await prisma.domain.findMany({
+    where: { site: { userId }, status: "verified", verifiedAt: { not: null } },
+    select: { domain: true },
+    orderBy: { domain: "asc" },
+  })
+  return domains.map(({ domain }) => domain)
+}
+
+function publishedAtMarker(html: string): boolean {
+  const named = new RegExp(
+    `<meta[^>]+name=["']${PUBLIC_SITE_PUBLISHED_AT_META}["'][^>]+content=["'][^"']+["']`,
+    "i",
+  )
+  const reversed = new RegExp(
+    `<meta[^>]+content=["'][^"']+["'][^>]+name=["']${PUBLIC_SITE_PUBLISHED_AT_META}["']`,
+    "i",
+  )
+  return named.test(html) || reversed.test(html)
+}
+
+async function publicUrlMatchesPublication(url: string, published: boolean): Promise<boolean> {
+  try {
+    const response = await fetch(url, { cache: "no-store", redirect: "manual" })
+    if (!published) return response.status === 404
+    if (!response.ok) return false
+    return publishedAtMarker(await response.text())
+  } catch {
+    return false
+  }
+}
+
+export async function confirmPublicSiteLive({
+  username,
+  domains = [],
+  published,
+}: {
+  username: string
+  domains?: string[]
+  published: boolean
+}): Promise<boolean> {
+  const urls = [siteUrl(username), ...domains.map((domain) => `https://${normalizeDomain(domain)}/`)]
+  const results = await Promise.all(urls.map((url) => publicUrlMatchesPublication(url, published)))
+  return results.every(Boolean)
 }

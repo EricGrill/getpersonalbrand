@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { rateLimit } from "@/lib/rate-limit"
 import { siteContentSchema } from "@/lib/validation/site-content"
 import { readJson, requestError } from "@/lib/validation/request"
+import { confirmPublicSiteLive, listVerifiedSiteDomains, revalidatePublicSite } from "@/lib/public-site"
 
 export async function POST(req: Request) {
   try {
@@ -27,9 +28,13 @@ export async function POST(req: Request) {
       create: { userId: session.user.id, ...data },
       update: data,
     })
-    revalidatePath(`/s/${session.user.username}`)
+    const username = session.user.username
+    const domains = await listVerifiedSiteDomains(session.user.id)
+    revalidatePath(`/s/${username}`)
     revalidatePath("/s/_custom")
-    return NextResponse.json({ success: true })
+    revalidatePublicSite(username, domains)
+    const live = await confirmPublicSiteLive({ username, domains, published: true })
+    return NextResponse.json({ success: true, live })
   } catch (error) {
     return requestError(error, "Failed to complete onboarding. Please try again.")
   }
