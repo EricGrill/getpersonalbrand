@@ -7,9 +7,10 @@ import { rateLimit } from "./rate-limit"
 const db = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   domain: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  domainPipeline: { upsert: vi.fn(), findUnique: vi.fn() },
 }))
 const transaction = vi.hoisted(() => vi.fn())
-vi.mock("./prisma", () => ({ prisma: { $transaction: transaction, domain: db.domain } }))
+vi.mock("./prisma", () => ({ prisma: { $transaction: transaction, domain: db.domain, domainPipeline: db.domainPipeline } }))
 vi.mock("./rate-limit", () => ({ rateLimit: vi.fn() }))
 vi.mock("./domain-dns", async (importOriginal) => ({
   ...await importOriginal<typeof import("./domain-dns")>(), checkDns: vi.fn(),
@@ -19,7 +20,8 @@ const rows = new Map<string, Domain>()
 function seed(overrides: Partial<Domain> = {}) {
   const row: Domain = {
     id: "domain-1", siteId: "site-1", domain: "example.com", status: "pending_verification", verifiedAt: null,
-    verification: { token: "token-1" }, lastCheckedAt: null, lastError: null, createdAt: new Date(), ...overrides,
+    verification: { token: "token-1" }, lastCheckedAt: null, lastError: null, createdAt: new Date(),
+    servingAt: null, servingCheckedAt: null, servingError: null, ...overrides,
   }
   rows.set(row.id, row)
   return row
@@ -48,8 +50,15 @@ beforeEach(() => {
     return row
   })
   db.domain.delete.mockImplementation(async ({ where }: { where: { id: string } }) => { rows.delete(where.id) })
+  db.domainPipeline.upsert.mockResolvedValue({ id: "default", lastSyncAt: new Date() })
+  db.domain.findMany.mockResolvedValue([])
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ sha: "c".repeat(40) }), { status: 200 })))
 })
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
 
 describe("normalizeDomain", () => {
   it("normalizes case, surrounding whitespace, punycode and an absolute DNS name", () => {
@@ -171,7 +180,43 @@ describe("checking a domain", () => {
 
 it("rechecks due domains and lists the connected ones even if a check fails", async () => {
   seed(); dns(true, true)
-  db.domain.findMany.mockResolvedValueOnce([{ id: "gone" }, { id: "domain-1" }]).mockResolvedValueOnce([{ domain: "example.com" }])
+  db.domain.findMany
+    .mockResolvedValueOnce([{ id: "gone" }, { id: "domain-1" }])
+    .mockResolvedValueOnce([{ id: "domain-1", domain: "example.com" }])
+    .mockResolvedValueOnce([{ domain: "example.com" }])
   expect(await refreshDomains()).toEqual(["example.com"])
   expect(rows.get("domain-1")?.status).toBe("verified")
+  expect(db.domainPipeline.upsert).toHaveBeenCalled()
+})
+
+it("records lastSyncAt and stores HTTPS probe results for verified domains", async () => {
+  const servingAt = new Date("2026-12-23T12:00:00Z")
+  vi.setSystemTime(servingAt)
+  seed({ status: "verified", verifiedAt: servingAt, lastCheckedAt: servingAt })
+  db.domain.findMany
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ id: "domain-1", domain: "example.com" }])
+    .mockResolvedValueOnce([{ domain: "example.com" }])
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ sha: "b".repeat(40) }), { status: 200 })))
+
+  expect(await refreshDomains(servingAt)).toEqual(["example.com"])
+  expect(rows.get("domain-1")).toMatchObject({ servingError: null, servingAt, servingCheckedAt: servingAt })
+  expect(db.domainPipeline.upsert).toHaveBeenCalledWith(expect.objectContaining({
+    update: { lastSyncAt: servingAt },
+  }))
+})
+
+it("stores a serving error when the HTTPS probe fails", async () => {
+  const checkedAt = new Date("2026-12-23T12:00:00Z")
+  vi.setSystemTime(checkedAt)
+  seed({ status: "verified", verifiedAt: checkedAt, lastCheckedAt: checkedAt })
+  db.domain.findMany
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ id: "domain-1", domain: "example.com" }])
+    .mockResolvedValueOnce([{ domain: "example.com" }])
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("unable to verify the first certificate")))
+
+  expect(await refreshDomains(checkedAt)).toEqual(["example.com"])
+  expect(rows.get("domain-1")?.servingAt).toBeNull()
+  expect(rows.get("domain-1")?.servingError).toMatch(/Certificate not issued yet/)
 })

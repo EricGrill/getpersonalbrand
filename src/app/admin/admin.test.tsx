@@ -79,6 +79,8 @@ vi.mock("@/lib/prisma", () => {
           return rows
         }),
       },
+      domain: { findMany: vi.fn(async () => []) },
+      domainPipeline: { findUnique: vi.fn(async () => null) },
       abuseReport: {
         create: vi.fn(async ({ data }: { data: Omit<Report, "id" | "createdAt" | "resolvedAt" | "resolution"> }) => {
           const row: Report = { id: `rep-${db.reports.length + 1}`, createdAt: new Date(), resolvedAt: null, resolution: null, ...data }

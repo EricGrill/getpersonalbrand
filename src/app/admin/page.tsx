@@ -1,5 +1,8 @@
 import type { Metadata } from "next"
 import { listNewestSites, listOpenReports, requireAdmin, searchSites } from "@/lib/admin"
+import { getDomainPipeline } from "@/lib/domains"
+import { domainPipelineStatus, formatCheckedAge } from "@/lib/domain-serving"
+import { prisma } from "@/lib/prisma"
 import { siteUrl } from "@/lib/site-url"
 import { REASON_LABELS, type ReportReason } from "@/app/report/reasons"
 import { DisableUserButton, ResolveReportButton, SuspendToggle } from "./admin-actions"
@@ -65,16 +68,58 @@ export default async function AdminPage({ searchParams }: PageProps) {
   const { q } = await searchParams
   const query = (Array.isArray(q) ? q[0] : q)?.trim() ?? ""
 
-  const [reports, newest, results] = await Promise.all([
+  const [reports, newest, results, pipeline, verifiedDomains] = await Promise.all([
     listOpenReports(),
     listNewestSites(),
     query ? searchSites(query) : Promise.resolve(null),
+    getDomainPipeline(),
+    prisma.domain.findMany({
+      where: { status: "verified", verifiedAt: { not: null } },
+      orderBy: { domain: "asc" },
+      select: {
+        id: true,
+        domain: true,
+        status: true,
+        lastError: true,
+        servingAt: true,
+        servingError: true,
+        servingCheckedAt: true,
+        site: { select: { user: { select: { username: true, email: true } } } },
+      },
+    }),
   ])
+  const lastSyncAt = pipeline?.lastSyncAt ?? null
+  const notServing = verifiedDomains.filter((domain) => !domainPipelineStatus(domain, lastSyncAt).green)
 
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
         <h1 className="text-2xl font-bold text-gray-900">Admin</h1>
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-gray-900">Custom domains not serving</h2>
+          <p className="text-sm text-gray-600">
+            Last sync {lastSyncAt ? formatCheckedAge(lastSyncAt) : "never"}
+            {lastSyncAt ? ` (${lastSyncAt.toISOString()})` : ""}.
+          </p>
+          {notServing.length === 0 ? (
+            <p className="text-sm text-gray-500">Every verified domain is serving over HTTPS.</p>
+          ) : (
+            <ul className="space-y-3">
+              {notServing.map((domain) => {
+                const status = domainPipelineStatus(domain, lastSyncAt)
+                return (
+                  <li key={domain.id} data-testid="admin-domain" className="bg-white rounded-lg border border-gray-200 p-4 text-sm">
+                    <div className="font-medium text-gray-900 break-all">{domain.domain}</div>
+                    <div className="text-gray-600">{domain.site.user.username} · {domain.site.user.email}</div>
+                    <div className="text-yellow-800">{status.line}</div>
+                    {status.nextStep && <div className="text-yellow-800">{status.nextStep}</div>}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-gray-900">Open reports ({reports.length})</h2>

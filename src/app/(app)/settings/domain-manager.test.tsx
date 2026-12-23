@@ -133,7 +133,7 @@ describe("DomainManager", () => {
     render(<DomainManager siteId="site-1" domains={[{ ...domain, lastError: "Previous DNS error" }]} />)
     await userEvent.click(await screen.findByRole("button", { name: "Check again for example.com" }))
 
-    expect(await screen.findByText("Verified")).toBeTruthy()
+    expect(await screen.findByText("Not serving")).toBeTruthy()
     expect(screen.getByText("192.0.2.8")).toBeTruthy()
     expect(screen.queryByText("192.0.2.7")).toBeNull()
     expect(screen.queryByText("Last error: Previous DNS error")).toBeNull()
@@ -188,5 +188,61 @@ describe("DomainManager", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(screen.getByRole("button", { name: "Remove example.com" })).toBeTruthy()
+  })
+
+  it("does not call a verified domain connected until HTTPS serving is confirmed", async () => {
+    const checked = new Date(Date.now() - 2 * 60 * 1000)
+    render(<DomainManager
+      siteId="site-1"
+      lastSyncAt={checked}
+      domains={[{
+        ...domain,
+        status: "verified",
+        servingAt: null,
+        servingError: "Certificate not issued yet — we retry every minute",
+        servingCheckedAt: checked,
+      }]}
+    />)
+
+    expect(await screen.findByText(/DNS ✓ · Route ✓ · HTTPS ✗/)).toBeTruthy()
+    expect(screen.getByText("Certificate not issued yet — we retry every minute")).toBeTruthy()
+    expect(screen.queryByText(/Your domain is connected/)).toBeNull()
+    expect(screen.queryByText("Verified")).toBeNull()
+  })
+
+  it("shows a serving check and a green HTTPS state when the domain is actually serving", async () => {
+    const checked = new Date(Date.now() - 2 * 60 * 1000)
+    render(<DomainManager
+      siteId="site-1"
+      lastSyncAt={checked}
+      domains={[{
+        ...domain,
+        status: "verified",
+        servingAt: checked,
+        servingError: null,
+        servingCheckedAt: checked,
+      }]}
+    />)
+
+    expect(await screen.findByText("DNS ✓ · Route ✓ · HTTPS ✓ (checked 2 min ago)")).toBeTruthy()
+    expect(screen.queryByText(/Your domain is connected. The secure certificate can take a few minutes/)).toBeNull()
+  })
+
+  it("shows a non-green route state when the last sync is older than 10 minutes", async () => {
+    const stale = new Date(Date.now() - 11 * 60 * 1000)
+    render(<DomainManager
+      siteId="site-1"
+      lastSyncAt={stale}
+      domains={[{
+        ...domain,
+        status: "verified",
+        servingAt: stale,
+        servingError: null,
+        servingCheckedAt: stale,
+      }]}
+    />)
+
+    expect(await screen.findByText(/Route ✗/)).toBeTruthy()
+    expect(screen.queryByText(/Your domain is connected/)).toBeNull()
   })
 })

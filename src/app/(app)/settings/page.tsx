@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { siteUrl } from "@/lib/site-url"
+import { getDomainPipeline } from "@/lib/domains"
 import { DomainManager } from "./domain-manager"
 
 export default async function SettingsPage() {
@@ -12,16 +13,19 @@ export default async function SettingsPage() {
     redirect("/login")
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: {
-      site: {
-        include: {
-          domains: true,
+  const [user, pipeline] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: {
+        site: {
+          include: {
+            domains: true,
+          },
         },
       },
-    },
-  })
+    }),
+    getDomainPipeline(),
+  ])
 
   if (!user) {
     redirect("/login")
@@ -79,6 +83,7 @@ export default async function SettingsPage() {
           <DomainManager
             siteId={user.site.id}
             domains={user.site.domains}
+            lastSyncAt={pipeline?.lastSyncAt ?? null}
           />
         )}
       </section>

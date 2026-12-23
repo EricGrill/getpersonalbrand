@@ -4,6 +4,7 @@ import { domainToASCII } from "node:url"
 import { Prisma, type Domain } from "@prisma/client"
 import { prisma } from "./prisma"
 import { checkDns, DnsUnavailable, dnsRecords, domainsConfigured, serverIp, type DnsCheck } from "./domain-dns"
+import { probeHttpsRelease } from "./domain-serving"
 import { rateLimit } from "./rate-limit"
 
 const HOUR_MS = 60 * 60 * 1000
@@ -14,6 +15,35 @@ const VERIFIED_RECHECK_MS = 24 * HOUR_MS
 const RECHECK_BATCH = 10
 /** Let's Encrypt limits are shared by every site on the server, so cap new certificates. */
 const NEW_DOMAINS_PER_DAY = 40
+const PIPELINE_ID = "default"
+
+export async function getDomainPipeline() {
+  return prisma.domainPipeline.findUnique({ where: { id: PIPELINE_ID } })
+}
+
+async function recordDomainSync(now: Date) {
+  await prisma.domainPipeline.upsert({
+    where: { id: PIPELINE_ID },
+    create: { id: PIPELINE_ID, lastSyncAt: now },
+    update: { lastSyncAt: now },
+  })
+}
+
+async function probeVerifiedDomains(now: Date) {
+  const verified = await prisma.domain.findMany({
+    where: { status: "verified", verifiedAt: { not: null } },
+    select: { id: true, domain: true },
+  })
+  await Promise.allSettled(verified.map(async ({ id, domain }) => {
+    const result = await probeHttpsRelease(domain)
+    await prisma.domain.update({
+      where: { id },
+      data: result.ok
+        ? { servingAt: now, servingCheckedAt: now, servingError: null }
+        : { servingAt: null, servingCheckedAt: now, servingError: result.error },
+    })
+  }))
+}
 
 export class DomainError extends Error {
   constructor(message: string, public readonly status = 400, public readonly domain?: Domain) {
@@ -124,6 +154,7 @@ async function syncDomain(domainId: string, userId?: string) {
       status: verified ? "verified" : owned ? "misconfigured" : "pending_verification",
       lastError, verification, lastCheckedAt: new Date(),
       verifiedAt: verified ? domain.verifiedAt ?? new Date() : null,
+      ...(verified ? {} : { servingAt: null, servingCheckedAt: null, servingError: null }),
     } })
     return { domain: updated, error: null }
   })
@@ -168,6 +199,9 @@ export async function refreshDomains(now = new Date()): Promise<string[]> {
   })
   // A removed domain or a failed lookup must not stop the others.
   await Promise.allSettled(due.map(({ id }) => syncDomain(id)))
+  // Probe HTTPS after DNS so Settings can tell "verified" from "actually serving".
+  await probeVerifiedDomains(now)
+  await recordDomainSync(now)
   const verified = await prisma.domain.findMany({
     where: { status: "verified", verifiedAt: { not: null } },
     orderBy: { domain: "asc" },

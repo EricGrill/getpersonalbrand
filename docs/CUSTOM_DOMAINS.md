@@ -6,8 +6,11 @@
    automatically for 72 hours. After that another account may claim them.
 3. On the server, `gpb-domain-sync.timer` calls `GET /api/cron/domains` every minute (with `CRON_SECRET`) and
    writes `/data/coolify/proxy/dynamic/gpb-custom-domains.yaml`. Traefik reloads it and gets a Let's Encrypt
-   certificate by itself.
+   certificate by itself. Each successful cron run records `lastSyncAt`. The app then fetches
+   `https://<domain>/release.json` and stores whether the domain is actually serving over HTTPS.
 4. Connected domains are rechecked daily and dropped when they point elsewhere. A failed lookup changes nothing.
+   Settings shows `DNS · Route · HTTPS` for each domain. A verified domain is not treated as connected until the
+   HTTPS probe succeeds. `/admin` lists verified domains that are not serving, plus the age of the last sync.
 
 The TXT record matters: many other sites' domains already point at this server, so an `A` record proves nothing.
 Customer routes have the lowest priority, so they can never take traffic from another site on the server.
