@@ -66,12 +66,24 @@ describe.skipIf(!databaseConfigured)("marketing analytics against PostgreSQL", (
     expect(stats.totals).toEqual({ views: 3, uniqueVisitors: 2, builderStarts: 1, signups: 1 })
     expect(stats.pages).toEqual([{ path: "/", views: 2 }, { path: "/privacy", views: 1 }])
     expect(stats.referrers).toEqual(expect.arrayContaining([{ source: "example.com", views: 1 }, { source: "Direct", views: 2 }]))
+    expect(stats.resumeLink).toEqual({ impressions: 0, clicks: 0, clickThroughRate: 0 })
     expect(stats.timeSeries.at(-1)).toMatchObject({ date: "2026-12-23", views: 1, uniqueVisitors: 1 })
 
     const stored = await prisma.marketingAnalyticsEvent.findMany()
     expect(stored).toHaveLength(5)
     expect(stored.every((event) => event.visitorHash && event.deviceType === "desktop" && event.country === "NL")).toBe(true)
     expect(JSON.stringify(stored)).not.toMatch(/198[.]51[.]100|private|synthetic|www[.]example/)
+  })
+
+  it("records résumé-link fake-door events and their click-through rate", async () => {
+    expect((await track({ path: "/dashboard", eventType: "resume_link_impression" })).status).toBe(202)
+    expect((await track({ path: "/dashboard", eventType: "resume_link_impression" }, "198.51.100.2")).status).toBe(202)
+    expect((await track({ path: "/dashboard", eventType: "resume_link_click" })).status).toBe(202)
+
+    const stats = await getMarketingStats(30, NOW)
+
+    expect(stats.resumeLink).toEqual({ impressions: 2, clicks: 1, clickThroughRate: 0.5 })
+    expect(stats.totals.views).toBe(0)
   })
 
   it("prunes marketing events beyond the analytics retention window", async () => {

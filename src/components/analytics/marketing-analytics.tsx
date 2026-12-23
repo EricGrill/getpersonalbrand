@@ -2,15 +2,23 @@
 
 import { useEffect, useRef } from "react"
 import { usePathname, useSelectedLayoutSegment } from "next/navigation"
-import { isMarketingPath, type MarketingEventType, type MarketingPath } from "@/lib/analytics/marketing-contract"
+import { isMarketingPath, type MarketingEventType, type MarketingPath, type ResumeLinkEventType } from "@/lib/analytics/marketing-contract"
 
-export function trackMarketingEvent(eventType: MarketingEventType, path: MarketingPath, referrer?: string | null) {
+function trackEvent(eventType: MarketingEventType | ResumeLinkEventType, path: MarketingPath | "/dashboard", referrer?: string | null) {
   return fetch("/api/analytics/marketing", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ eventType, path, referrer: referrer ?? null }),
     keepalive: true,
   }).catch(() => undefined)
+}
+
+export function trackMarketingEvent(eventType: MarketingEventType, path: MarketingPath, referrer?: string | null) {
+  return trackEvent(eventType, path, referrer)
+}
+
+export function trackResumeLinkEvent(eventType: ResumeLinkEventType) {
+  return trackEvent(eventType, "/dashboard")
 }
 
 export function MarketingAnalytics() {

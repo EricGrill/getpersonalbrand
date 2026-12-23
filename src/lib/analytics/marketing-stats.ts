@@ -7,6 +7,7 @@ export interface MarketingStats {
   timeSeries: { date: string; views: number; uniqueVisitors: number; builderStarts: number; signups: number }[]
   pages: { path: string; views: number }[]
   referrers: { source: string; views: number }[]
+  resumeLink: { impressions: number; clicks: number; clickThroughRate: number }
 }
 
 type CountRow = { key: string | null; count: bigint }
@@ -18,12 +19,14 @@ export async function getMarketingStats(days: StatsRange, now: Date = new Date()
   const utcEnd = end.toISOString().slice(0, -1)
 
   const [totalsRows, dailyRows, pageRows, referrerRows] = await Promise.all([
-    prisma.$queryRaw<{ views: bigint; visitors: bigint; builderStarts: bigint; signups: bigint }[]>`
+    prisma.$queryRaw<{ views: bigint; visitors: bigint; builderStarts: bigint; signups: bigint; resumeLinkImpressions: bigint; resumeLinkClicks: bigint }[]>`
       SELECT
         COUNT(*) FILTER (WHERE "eventType" = 'page_view') AS "views",
         COUNT(DISTINCT "visitorHash") FILTER (WHERE "eventType" = 'page_view') AS "visitors",
         COUNT(*) FILTER (WHERE "eventType" = 'builder_start') AS "builderStarts",
-        COUNT(*) FILTER (WHERE "eventType" = 'signup') AS "signups"
+        COUNT(*) FILTER (WHERE "eventType" = 'signup') AS "signups",
+        COUNT(*) FILTER (WHERE "eventType" = 'resume_link_impression') AS "resumeLinkImpressions",
+        COUNT(*) FILTER (WHERE "eventType" = 'resume_link_click') AS "resumeLinkClicks"
       FROM "MarketingAnalyticsEvent"
       WHERE "timestamp" >= ${utcStart}::timestamp AND "timestamp" < ${utcEnd}::timestamp
     `,
@@ -58,6 +61,8 @@ export async function getMarketingStats(days: StatsRange, now: Date = new Date()
   ])
 
   const totals = totalsRows[0]
+  const resumeLinkImpressions = Number(totals?.resumeLinkImpressions ?? 0)
+  const resumeLinkClicks = Number(totals?.resumeLinkClicks ?? 0)
   const daily = new Map(dailyRows.map((row) => [row.day, row]))
   const timeSeries: MarketingStats["timeSeries"] = []
   for (let t = start.getTime(); t < end.getTime(); t += DAY_MS) {
@@ -83,5 +88,10 @@ export async function getMarketingStats(days: StatsRange, now: Date = new Date()
     timeSeries,
     pages: pageRows.map((row) => ({ path: row.key ?? "/", views: Number(row.count) })),
     referrers: referrerRows.map((row) => ({ source: row.key ?? "Direct", views: Number(row.count) })),
+    resumeLink: {
+      impressions: resumeLinkImpressions,
+      clicks: resumeLinkClicks,
+      clickThroughRate: resumeLinkImpressions === 0 ? 0 : resumeLinkClicks / resumeLinkImpressions,
+    },
   }
 }

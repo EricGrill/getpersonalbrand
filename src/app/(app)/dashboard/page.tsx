@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { siteUrl } from "@/lib/site-url"
 import { Edit, BarChart3, ExternalLink, Settings } from "lucide-react"
+import { ResumeLinkFakeDoor } from "@/components/dashboard/ResumeLinkFakeDoor"
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions)
@@ -142,6 +143,8 @@ export default async function DashboardPage() {
             </div>
           </div>
         </Link>
+
+        <ResumeLinkFakeDoor />
       </div>
     </div>
   )
