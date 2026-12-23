@@ -4,7 +4,7 @@ import { GET as LIST } from "./route"
 import { GET as UNREAD } from "./unread-count/route"
 import { DELETE, PATCH } from "./[id]/route"
 
-type Row = { id: string; siteId: string; name: string; email: string; message: string; createdAt: Date; readAt: Date | null }
+type Row = { id: string; siteId: string; name: string; email: string; message: string; createdAt: Date; readAt: Date | null; noticeStatus: "sent" | "failed" | "skipped" | null }
 
 const db = vi.hoisted(() => ({
   siteOwners: new Map<string, string>(),
@@ -29,7 +29,7 @@ vi.mock("@/lib/prisma", () => ({
         db.messages
           .filter((row) => matches(row, where))
           .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-          .map((row) => ({ id: row.id, name: row.name, email: row.email, message: row.message, createdAt: row.createdAt, readAt: row.readAt }))),
+          .map((row) => ({ id: row.id, name: row.name, email: row.email, message: row.message, createdAt: row.createdAt, readAt: row.readAt, noticeStatus: row.noticeStatus }))),
       count: vi.fn(async ({ where }: { where: Where }) => db.messages.filter((row) => matches(row, where)).length),
       updateMany: vi.fn(async ({ where, data }: { where: Where; data: { readAt: Date | null } }) => {
         const hits = db.messages.filter((row) => matches(row, where))
@@ -63,9 +63,9 @@ beforeEach(() => {
   sessionMock.mockReset()
   db.siteOwners = new Map([["site-a", "user-a"], ["site-b", "user-b"]])
   db.messages = [
-    { id: "m1", siteId: "site-a", name: "Old", email: "old@example.org", message: "first", createdAt: new Date("2026-11-01T00:00:00Z"), readAt: null },
-    { id: "m2", siteId: "site-a", name: "New", email: "new@example.org", message: "second", createdAt: new Date("2026-11-20T00:00:00Z"), readAt: null },
-    { id: "m3", siteId: "site-b", name: "Other", email: "other@example.org", message: "for b", createdAt: new Date("2026-11-25T00:00:00Z"), readAt: null },
+    { id: "m1", siteId: "site-a", name: "Old", email: "old@example.org", message: "first", createdAt: new Date("2026-11-01T00:00:00Z"), readAt: null, noticeStatus: "failed" },
+    { id: "m2", siteId: "site-a", name: "New", email: "new@example.org", message: "second", createdAt: new Date("2026-11-20T00:00:00Z"), readAt: null, noticeStatus: "sent" },
+    { id: "m3", siteId: "site-b", name: "Other", email: "other@example.org", message: "for b", createdAt: new Date("2026-11-25T00:00:00Z"), readAt: null, noticeStatus: null },
   ]
 })
 
@@ -85,6 +85,7 @@ describe("/api/messages", () => {
     expect(response.status).toBe(200)
     const body = await response.json()
     expect(body.messages.map((m: { id: string }) => m.id)).toEqual(["m2", "m1"])
+    expect(body.messages.map((m: { noticeStatus: string }) => m.noticeStatus)).toEqual(["sent", "failed"])
     expect(body.unread).toBe(2)
     expect(JSON.stringify(body)).not.toContain("for b")
   })

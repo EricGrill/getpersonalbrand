@@ -11,8 +11,8 @@ afterEach(() => {
 })
 
 const messages: InboxMessage[] = [
-  { id: "m2", name: "New Person", email: "new@example.org", message: "Second\nline", createdAt: "2026-11-20T00:00:00Z", readAt: null },
-  { id: "m1", name: "Old Person", email: "old@example.org", message: "<b>first</b>", createdAt: "2026-11-01T00:00:00Z", readAt: "2026-11-02T00:00:00Z" },
+  { id: "m2", name: "New Person", email: "new@example.org", message: "Second\nline", createdAt: "2026-11-20T00:00:00Z", readAt: null, noticeStatus: "sent" },
+  { id: "m1", name: "Old Person", email: "old@example.org", message: "<b>first</b>", createdAt: "2026-11-01T00:00:00Z", readAt: "2026-11-02T00:00:00Z", noticeStatus: "failed" },
 ]
 
 describe("MessagesInbox", () => {
@@ -23,6 +23,18 @@ describe("MessagesInbox", () => {
     expect(within(items[0]).getByText("New Person")).toBeTruthy()
     expect(within(items[0]).getByText("New")).toBeTruthy()
     expect(within(items[1]).getByText("<b>first</b>")).toBeTruthy()
+    expect(within(items[0]).getByText("Emailed to you")).toBeTruthy()
+    expect(within(items[1]).getByText("Email didn't send, reply from here")).toBeTruthy()
+  })
+
+  it("shows the delivery warning for skipped notices and no label for historical messages", () => {
+    render(<MessagesInbox initialMessages={[
+      { ...messages[0], id: "skipped", noticeStatus: "skipped" },
+      { ...messages[0], id: "historical", noticeStatus: null },
+    ]} />)
+    const items = screen.getAllByTestId("message")
+    expect(within(items[0]).getByText("Email didn't send, reply from here")).toBeTruthy()
+    expect(within(items[1]).queryByText(/Emailed to you|Email didn't send/)).toBeNull()
   })
 
   it("marks a message read and deletes a message through the API", async () => {

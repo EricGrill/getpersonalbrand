@@ -33,8 +33,20 @@ vi.mock("@/lib/prisma", () => ({
     },
     contactMessage: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: `msg-${store.messages.length + 1}`, createdAt: new Date(), readAt: null, ...data }
+        const row = {
+          id: `msg-${store.messages.length + 1}`,
+          createdAt: new Date(),
+          readAt: null,
+          noticeSentAt: null,
+          ...data,
+        }
         store.messages.push(row)
+        return row
+      }),
+      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = store.messages.find((message) => message.id === where.id)
+        if (!row) throw new Error("Message not found")
+        Object.assign(row, data)
         return row
       }),
     },
@@ -119,6 +131,10 @@ describe("POST /api/contact", () => {
       name: "Ada Visitor",
       email: "ada@example.org",
       message: "Hello!\nI would like to work with you.",
+      noticeStatus: "sent",
+      noticeAttempts: 1,
+      noticeSentAt: new Date("2026-11-28T10:15:00Z"),
+      noticeNextAttemptAt: null,
     })
 
     expect(sendEmailMock).toHaveBeenCalledTimes(1)
@@ -232,19 +248,31 @@ describe("POST /api/contact", () => {
     expect(store.messages).toHaveLength(0)
   })
 
-  it("stores the message without sending when email is not configured", async () => {
+  it("stores a skipped notice without sending when email is not configured", async () => {
     const { emailConfigured } = await import("@/lib/email")
     vi.mocked(emailConfigured).mockReturnValueOnce(false)
     expect((await post(valid)).status).toBe(200)
     expect(store.messages).toHaveLength(1)
+    expect(store.messages[0]).toMatchObject({
+      noticeStatus: "skipped",
+      noticeAttempts: 0,
+      noticeSentAt: null,
+      noticeNextAttemptAt: null,
+    })
     expect(sendEmailMock).not.toHaveBeenCalled()
   })
 
-  it("keeps the stored message and still returns 200 when the email provider fails", async () => {
+  it("keeps the stored message and schedules a retry when the email provider fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {})
     sendEmailMock.mockRejectedValueOnce(new Error("Email delivery failed (HTTP 500)."))
     expect((await post(valid)).status).toBe(200)
     expect(store.messages).toHaveLength(1)
+    expect(store.messages[0]).toMatchObject({
+      noticeStatus: "failed",
+      noticeAttempts: 1,
+      noticeSentAt: null,
+      noticeNextAttemptAt: new Date("2026-11-28T10:30:00Z"),
+    })
     const logged = JSON.stringify(error.mock.calls)
     expect(logged).not.toContain("ada@example.org")
     expect(logged).not.toContain("work with you")

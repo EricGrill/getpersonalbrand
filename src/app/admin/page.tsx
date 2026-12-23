@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { listNewestSites, listOpenReports, requireAdmin, searchSites } from "@/lib/admin"
+import { countRecentContactNoticeProblems, listNewestSites, listOpenReports, requireAdmin, searchSites } from "@/lib/admin"
 import { siteUrl } from "@/lib/site-url"
 import { REASON_LABELS, type ReportReason } from "@/app/report/reasons"
 import { DisableUserButton, ResolveReportButton, SuspendToggle } from "./admin-actions"
@@ -66,10 +66,11 @@ export default async function AdminPage({ searchParams }: PageProps) {
   const { q } = await searchParams
   const query = (Array.isArray(q) ? q[0] : q)?.trim() ?? ""
 
-  const [reports, newest, results] = await Promise.all([
+  const [reports, newest, results, noticeProblems] = await Promise.all([
     listOpenReports(),
     listNewestSites(),
     query ? searchSites(query) : Promise.resolve(null),
+    countRecentContactNoticeProblems(),
   ])
 
   return (
@@ -81,6 +82,17 @@ export default async function AdminPage({ searchParams }: PageProps) {
             Marketing analytics
           </Link>
         </div>
+
+        <section className="space-y-3" aria-labelledby="contact-notice-heading">
+          <h2 id="contact-notice-heading" className="text-lg font-semibold text-gray-900">Contact notice email, last 7 days</h2>
+          <div className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+            <p className="text-gray-700"><span className="font-semibold text-gray-900">{noticeProblems.failed}</span> failed</p>
+            <p className="text-gray-700"><span className="font-semibold text-gray-900">{noticeProblems.skipped}</span> skipped</p>
+            {(noticeProblems.failed > 0 || noticeProblems.skipped > 0) && (
+              <p className="w-full text-red-700">Check the email configuration and Resend delivery.</p>
+            )}
+          </div>
+        </section>
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-gray-900">Open reports ({reports.length})</h2>

@@ -10,6 +10,7 @@ import { POST as RESOLVE } from "@/app/api/admin/reports/[id]/resolve/route"
 
 type User = { id: string; email: string; username: string; emailVerified: Date | null; disabledAt: Date | null }
 type Site = { id: string; userId: string; published: boolean; suspendedAt: Date | null; suspendedReason: string | null; createdAt: Date }
+type Notice = { noticeStatus: "sent" | "failed" | "skipped"; createdAt: Date }
 type Report = {
   id: string
   siteId: string
@@ -26,6 +27,7 @@ const db = vi.hoisted(() => ({
   users: [] as User[],
   sites: [] as Site[],
   reports: [] as Report[],
+  notices: [] as Notice[],
   rateLimits: new Map<string, number>(),
 }))
 
@@ -62,6 +64,13 @@ vi.mock("@/lib/prisma", () => {
           return { ...user, site: db.sites.find((s) => s.userId === user.id) ?? null }
         }),
         updateMany: update("users"),
+      },
+      contactMessage: {
+        count: vi.fn(async ({ where }: { where: { noticeStatus: Notice["noticeStatus"]; createdAt: { gte: Date } } }) =>
+          db.notices.filter((notice) =>
+            notice.noticeStatus === where.noticeStatus && notice.createdAt >= where.createdAt.gte
+          ).length
+        ),
       },
       site: {
         updateMany: update("sites"),
@@ -140,6 +149,13 @@ beforeEach(() => {
   db.reports = [
     { id: "rep-1", siteId: "site-alice", reason: "spam", details: null, reporterEmail: null, createdAt: new Date(), resolvedAt: null, resolution: null },
   ]
+  const now = Date.now()
+  db.notices = [
+    { noticeStatus: "failed", createdAt: new Date(now - 24 * 60 * 60 * 1000) },
+    { noticeStatus: "skipped", createdAt: new Date(now - 2 * 24 * 60 * 60 * 1000) },
+    { noticeStatus: "failed", createdAt: new Date(now - 8 * 24 * 60 * 60 * 1000) },
+    { noticeStatus: "sent", createdAt: new Date(now - 24 * 60 * 60 * 1000) },
+  ]
   db.rateLimits.clear()
   vi.stubEnv("ADMIN_EMAILS", "eric@example.com,second@example.com,third@example.com")
   vi.stubEnv("NEXT_PUBLIC_APP_DOMAIN", "getpersonalbrand.com")
@@ -194,6 +210,14 @@ describe("an admin", () => {
     expect(html).toContain("Impersonation")
     expect(html).toContain("Pretends to be &lt;b&gt;me&lt;/b&gt;")
     expect(html).toContain('href="https://getpersonalbrand.com/site/alice"')
+  })
+
+  it("counts only failed and skipped contact notices from the last seven days", async () => {
+    const html = await renderAdmin()
+    expect(html).toContain("Contact notice email, last 7 days")
+    expect(html).toContain('<span class="font-semibold text-gray-900">1</span> failed')
+    expect(html).toContain('<span class="font-semibold text-gray-900">1</span> skipped')
+    expect(html).toContain("Check the email configuration and Resend delivery.")
   })
 
   it("lists the newest sites first and searches by username or email", async () => {

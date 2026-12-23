@@ -11,6 +11,7 @@ export interface InboxMessage {
   message: string
   createdAt: string
   readAt: string | null
+  noticeStatus: "sent" | "failed" | "skipped" | null
 }
 
 export function MessagesInbox({ initialMessages }: { initialMessages: InboxMessage[] }) {
@@ -115,6 +116,11 @@ export function MessagesInbox({ initialMessages }: { initialMessages: InboxMessa
                 </div>
               </div>
               <p className="mt-3 text-gray-800 whitespace-pre-wrap break-words">{m.message}</p>
+              {m.noticeStatus && (
+                <p className={`mt-3 text-xs font-medium ${m.noticeStatus === "sent" ? "text-green-700" : "text-red-700"}`}>
+                  {m.noticeStatus === "sent" ? "Emailed to you" : "Email didn't send, reply from here"}
+                </p>
+              )}
             </li>
           )
         })}

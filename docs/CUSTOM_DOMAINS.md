@@ -5,8 +5,8 @@
 2. The app looks both up through public resolvers (`src/lib/domain-dns.ts`). Pending domains are rechecked
    automatically for 72 hours. After that another account may claim them.
 3. On the server, `gpb-domain-sync.timer` calls `GET /api/cron/domains` every minute (with `CRON_SECRET`) and
-   writes `/data/coolify/proxy/dynamic/gpb-custom-domains.yaml`. Traefik reloads it and gets a Let's Encrypt
-   certificate by itself.
+   writes `/data/coolify/proxy/dynamic/gpb-custom-domains.yaml`. The same run retries due contact notice emails.
+   Traefik reloads it and gets a Let's Encrypt certificate by itself.
 4. Connected domains are rechecked daily and dropped when they point elsewhere. A failed lookup changes nothing.
 
 The TXT record matters: many other sites' domains already point at this server, so an `A` record proves nothing.

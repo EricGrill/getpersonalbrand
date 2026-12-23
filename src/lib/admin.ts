@@ -123,6 +123,15 @@ const siteSummary = {
   user: { select: { id: true, username: true, email: true, disabledAt: true } },
 } as const
 
+export async function countRecentContactNoticeProblems(now = new Date()) {
+  const createdAt = { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) }
+  const [failed, skipped] = await Promise.all([
+    prisma.contactMessage.count({ where: { noticeStatus: "failed", createdAt } }),
+    prisma.contactMessage.count({ where: { noticeStatus: "skipped", createdAt } }),
+  ])
+  return { failed, skipped }
+}
+
 export function listOpenReports() {
   return prisma.abuseReport.findMany({
     where: { resolvedAt: null },

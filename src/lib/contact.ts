@@ -10,6 +10,9 @@ export const CONTACT_SITE_WINDOW_SECONDS = 24 * 60 * 60
 export const CONTACT_MAX_BODY_BYTES = 16 * 1024
 
 export const CONTACT_NOTICE_SUBJECT = "New message from your GetPersonalBrand site"
+export const CONTACT_NOTICE_MAX_ATTEMPTS = 3
+export const CONTACT_NOTICE_RETRY_DELAYS_MS = [15 * 60 * 1000, 45 * 60 * 1000] as const
+const CONTACT_NOTICE_RETRY_BATCH = 50
 
 const singleLine = (max: number) =>
   z
@@ -183,11 +186,30 @@ export async function handleContactSubmission(req: Request): Promise<ContactResu
     return { status: 429, body: { error: "This site has received too many messages today. Please try again tomorrow." } }
   }
 
-  await prisma.contactMessage.create({ data: { siteId: site.id, name, email, message } })
+  const canSendNotice = emailConfigured() && Boolean(site.user.email)
+  const saved = await prisma.contactMessage.create({
+    data: {
+      siteId: site.id,
+      name,
+      email,
+      message,
+      noticeStatus: canSendNotice ? "failed" : "skipped",
+      noticeAttempts: canSendNotice ? 1 : 0,
+      noticeNextAttemptAt: canSendNotice ? new Date(Date.now() + CONTACT_NOTICE_RETRY_DELAYS_MS[0]) : null,
+    },
+  })
 
-  if (emailConfigured() && site.user.email) {
+  if (canSendNotice && site.user.email) {
     try {
-      await sendEmail(buildContactNotice({ ownerEmail: site.user.email, name, email, message, appUrl: appBaseUrl() }))
+      const result = await sendEmail(
+        buildContactNotice({ ownerEmail: site.user.email, name, email, message, appUrl: appBaseUrl() }),
+      )
+      await prisma.contactMessage.update({
+        where: { id: saved.id },
+        data: result.sent
+          ? { noticeStatus: "sent", noticeSentAt: new Date(), noticeNextAttemptAt: null }
+          : { noticeStatus: "skipped", noticeAttempts: 0, noticeNextAttemptAt: null },
+      })
     } catch (error) {
       // The message is stored; never log its contents or the visitor's address.
       console.error("Contact notice email failed:", error instanceof Error ? error.message : "unknown error")
@@ -195,6 +217,79 @@ export async function handleContactSubmission(req: Request): Promise<ContactResu
   }
 
   return ACCEPTED
+}
+
+export async function retryContactNotices(now = new Date()) {
+  const due = await prisma.contactMessage.findMany({
+    where: {
+      noticeStatus: "failed",
+      noticeAttempts: { gt: 0, lt: CONTACT_NOTICE_MAX_ATTEMPTS },
+      noticeNextAttemptAt: { lte: now },
+    },
+    orderBy: { noticeNextAttemptAt: "asc" },
+    take: CONTACT_NOTICE_RETRY_BATCH,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      message: true,
+      noticeAttempts: true,
+      noticeNextAttemptAt: true,
+      site: { select: { user: { select: { email: true } } } },
+    },
+  })
+  const summary = { attempted: 0, sent: 0, failed: 0, skipped: 0 }
+
+  for (const message of due) {
+    const attempts = message.noticeAttempts + 1
+    const nextAttemptAt = attempts < CONTACT_NOTICE_MAX_ATTEMPTS
+      ? new Date(now.getTime() + CONTACT_NOTICE_RETRY_DELAYS_MS[attempts - 1])
+      : null
+    const claimed = await prisma.contactMessage.updateMany({
+      where: {
+        id: message.id,
+        noticeStatus: "failed",
+        noticeAttempts: message.noticeAttempts,
+        noticeNextAttemptAt: message.noticeNextAttemptAt,
+      },
+      data: { noticeAttempts: attempts, noticeNextAttemptAt: nextAttemptAt },
+    })
+    if (claimed.count === 0) continue
+    summary.attempted += 1
+
+    const ownerEmail = message.site.user.email
+    if (!emailConfigured() || !ownerEmail) {
+      await prisma.contactMessage.updateMany({
+        where: { id: message.id, noticeAttempts: attempts },
+        data: { noticeStatus: "skipped", noticeAttempts: 0, noticeNextAttemptAt: null },
+      })
+      summary.skipped += 1
+      continue
+    }
+
+    try {
+      const result = await sendEmail(buildContactNotice({
+        ownerEmail,
+        name: message.name,
+        email: message.email,
+        message: message.message,
+        appUrl: appBaseUrl(),
+      }))
+      await prisma.contactMessage.updateMany({
+        where: { id: message.id, noticeAttempts: attempts },
+        data: result.sent
+          ? { noticeStatus: "sent", noticeSentAt: new Date(), noticeNextAttemptAt: null }
+          : { noticeStatus: "skipped", noticeAttempts: 0, noticeNextAttemptAt: null },
+      })
+      if (result.sent) summary.sent += 1
+      else summary.skipped += 1
+    } catch (error) {
+      summary.failed += 1
+      console.error("Contact notice retry failed:", error instanceof Error ? error.message : "unknown error")
+    }
+  }
+
+  return summary
 }
 
 /* ---------- Owner inbox ---------- */
@@ -205,7 +300,7 @@ export function listMessagesForUser(userId: string) {
   return prisma.contactMessage.findMany({
     where: ownedBy(userId),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { id: true, name: true, email: true, message: true, createdAt: true, readAt: true },
+    select: { id: true, name: true, email: true, message: true, createdAt: true, readAt: true, noticeStatus: true },
     take: 500,
   })
 }
