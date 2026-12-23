@@ -115,6 +115,7 @@ describe("hero photo", () => {
     const onUpdate = vi.fn()
     const { rerender } = render(<HeroBlock block={hero(null)} isEditing onUpdate={onUpdate} />)
 
+    await userEvent.click(screen.getByRole("button", { name: "Use a link instead" }))
     const field = screen.getByLabelText("Profile photo")
     await userEvent.click(field)
     await userEvent.paste("https://example.com/ada.png")
@@ -151,6 +152,7 @@ describe("portfolio image field", () => {
     render(<PortfolioBlock block={block} isEditing onUpdate={onUpdate} />)
 
     expect(screen.queryByPlaceholderText("Image URL")).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Use a link instead" }))
     const field = screen.getByLabelText("Project image")
     await userEvent.click(field)
     await userEvent.paste("https://example.com/engine.png")

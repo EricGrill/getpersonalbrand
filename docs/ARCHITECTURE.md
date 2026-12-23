@@ -7,7 +7,7 @@ Source: [getpersonalbrand.com Linear project](https://linear.app/chainbytes/proj
 1. **One app host.** `getpersonalbrand.com` serves marketing, login, dashboard and editor. `app.getpersonalbrand.com` redirects to it.
 2. **Public sites have three addresses.** `<username>.getpersonalbrand.com`, a verified custom domain, and `getpersonalbrand.com/site/<username>`, which works everywhere (local, previews, and before the wildcard DNS exists). `NEXT_PUBLIC_SITE_URL_MODE` (`path` or `subdomain`) picks which one the app shows and links to. Default is `path`, so launch does not wait for DNS.
 3. **Draft and published copies.** The editor saves a draft. Publish copies it to a snapshot, and public pages only read the snapshot.
-4. **No new vendors beyond Vercel.** Postgres through the Vercel Marketplace (Neon), Vercel Blob for images, rate limits in Postgres, Resend for email only if Eric adds a key. Every outside service is optional in code: without its env vars the feature says it is not configured and the build still passes.
+4. **No new vendors beyond Vercel.** Postgres through the Vercel Marketplace (Neon), our own S3 store on lando for images, rate limits in Postgres, Resend for email only if Eric adds a key. Every outside service is optional in code: without its env vars the feature says it is not configured and the build still passes.
 5. **Free only.** No billing code.
 
 ## Contracts every ticket follows

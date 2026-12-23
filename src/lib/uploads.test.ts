@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { del, put } from "@vercel/blob"
+import { deleteFile, putFile } from "./file-store"
+import { cleanImage } from "./clean-image"
 import { prisma } from "./prisma"
 import {
   deleteAllUploads,
   deleteUserUpload,
   detectImageType,
+  MAX_TOTAL_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
   MAX_USER_UPLOAD_BYTES,
   MAX_USER_UPLOAD_COUNT,
@@ -12,10 +14,13 @@ import {
   uploadUserImage,
 } from "./uploads"
 
-vi.mock("@vercel/blob", () => ({
-  put: vi.fn(),
-  del: vi.fn(),
+vi.mock("./file-store", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./file-store")>(),
+  putFile: vi.fn(),
+  deleteFile: vi.fn(),
 }))
+// Image processing has its own tests, with real pictures.
+vi.mock("./clean-image", () => ({ cleanImage: vi.fn(async (bytes: Uint8Array) => Buffer.from(bytes)) }))
 
 vi.mock("./prisma", () => ({
   prisma: {
@@ -27,17 +32,20 @@ vi.mock("./prisma", () => ({
       delete: vi.fn(),
       deleteMany: vi.fn(),
     },
+    site: { findUnique: vi.fn() },
   },
 }))
 
-const putMock = vi.mocked(put)
-const delMock = vi.mocked(del)
+const putMock = vi.mocked(putFile)
+const delMock = vi.mocked(deleteFile)
 const aggregateMock = vi.mocked(prisma.upload.aggregate)
 const createMock = vi.mocked(prisma.upload.create)
 const findUniqueMock = vi.mocked(prisma.upload.findUnique)
 const findManyMock = vi.mocked(prisma.upload.findMany)
 const deleteMock = vi.mocked(prisma.upload.delete)
 const deleteManyMock = vi.mocked(prisma.upload.deleteMany)
+
+const siteMock = vi.mocked(prisma.site.findUnique)
 
 const PNG_BYTES = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
@@ -52,13 +60,14 @@ const SVG_BYTES = new TextEncoder().encode(
 )
 
 beforeEach(() => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test_token")
+  for (const name of ["BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"]) vi.stubEnv(`FILES_S3_${name}`, "getpersonalbrand")
   putMock.mockReset()
   delMock.mockReset()
   aggregateMock.mockReset()
   createMock.mockReset()
   findUniqueMock.mockReset()
-  findManyMock.mockReset()
+  findManyMock.mockReset().mockResolvedValue([])
+  siteMock.mockReset().mockResolvedValue(null)
   deleteMock.mockReset()
   deleteManyMock.mockReset()
 })
@@ -68,13 +77,10 @@ afterEach(() => {
 })
 
 describe("uploadsConfigured", () => {
-  it("is false without BLOB_READ_WRITE_TOKEN and true when set", () => {
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "")
-    expect(uploadsConfigured()).toBe(false)
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "   ")
-    expect(uploadsConfigured()).toBe(false)
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_123")
+  it("needs the bucket and both halves of the key", () => {
     expect(uploadsConfigured()).toBe(true)
+    vi.stubEnv("FILES_S3_SECRET_ACCESS_KEY", " ")
+    expect(uploadsConfigured()).toBe(false)
   })
 })
 
@@ -112,7 +118,7 @@ describe("detectImageType", () => {
 })
 
 describe("uploadUserImage", () => {
-  it("stores a valid image on Vercel Blob under u/<userId>/<random>.<ext> and creates an Upload row", async () => {
+  it("stores a valid image on the file store under u/<userId>/<random>.<ext> and creates an Upload row", async () => {
     aggregateMock.mockResolvedValue({
       _count: { _all: 2 },
       _sum: { size: 1024 },
@@ -121,14 +127,7 @@ describe("uploadUserImage", () => {
       _max: null,
     } as never)
 
-    putMock.mockImplementation(async (pathname) => ({
-      url: `https://store.public.blob.vercel-storage.com/${pathname}`,
-      downloadUrl: `https://store.public.blob.vercel-storage.com/${pathname}?download=1`,
-      pathname,
-      contentType: "image/png",
-      contentDisposition: "inline",
-      etag: "etag-1",
-    }))
+    putMock.mockImplementation(async (pathname) => `https://files.chainbytes.com/getpersonalbrand/${pathname}`)
 
     createMock.mockImplementation((({ data }) =>
       Promise.resolve({
@@ -145,24 +144,20 @@ describe("uploadUserImage", () => {
     const result = await uploadUserImage({ userId: "user-123", file })
 
     expect(putMock).toHaveBeenCalledTimes(1)
-    const [pathname, , options] = putMock.mock.calls[0]
+    const [pathname, , contentType] = putMock.mock.calls[0]
     expect(pathname).toMatch(/^u\/user-123\/[0-9a-f-]{36}\.png$/)
-    expect(options).toEqual({
-      access: "public",
-      addRandomSuffix: false,
-      contentType: "image/png",
-    })
+    expect(contentType).toBe("image/png")
     expect(createMock).toHaveBeenCalledWith({
       data: {
         userId: "user-123",
-        url: `https://store.public.blob.vercel-storage.com/${pathname}`,
+        url: `https://files.chainbytes.com/getpersonalbrand/${pathname}`,
         pathname,
         size: PNG_BYTES.byteLength,
         contentType: "image/png",
       },
     })
     expect(result.url).toBe(
-      `https://store.public.blob.vercel-storage.com/${pathname}`,
+      `https://files.chainbytes.com/getpersonalbrand/${pathname}`,
     )
   })
 
@@ -198,7 +193,7 @@ describe("uploadUserImage", () => {
   })
 
   it("rejects uploads when user has reached the 50-file or 100-MB quota", async () => {
-    aggregateMock.mockResolvedValueOnce({
+    aggregateMock.mockResolvedValue({
       _count: { _all: MAX_USER_UPLOAD_COUNT },
       _sum: { size: 1024 },
       _avg: null,
@@ -213,7 +208,7 @@ describe("uploadUserImage", () => {
       status: 403,
     })
 
-    aggregateMock.mockResolvedValueOnce({
+    aggregateMock.mockResolvedValue({
       _count: { _all: 10 },
       _sum: { size: MAX_USER_UPLOAD_BYTES - 4 },
       _avg: null,
@@ -238,7 +233,7 @@ describe("deleteUserUpload and deleteAllUploads", () => {
     findUniqueMock.mockResolvedValue({
       id: "upload-other",
       userId: "owner-user",
-      url: "https://store.public.blob.vercel-storage.com/u/owner-user/a.png",
+      url: "https://files.chainbytes.com/getpersonalbrand/u/owner-user/a.png",
       pathname: "u/owner-user/a.png",
       size: 120,
       contentType: "image/png",
@@ -248,7 +243,7 @@ describe("deleteUserUpload and deleteAllUploads", () => {
     await expect(
       deleteUserUpload({
         userId: "attacker-user",
-        url: "https://store.public.blob.vercel-storage.com/u/owner-user/a.png",
+        url: "https://files.chainbytes.com/getpersonalbrand/u/owner-user/a.png",
       }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
@@ -259,25 +254,63 @@ describe("deleteUserUpload and deleteAllUploads", () => {
     expect(deleteMock).not.toHaveBeenCalled()
   })
 
-  it("deletes all uploads for a user from Vercel Blob and Prisma", async () => {
+  it("deletes all uploads for a user from the file store and Prisma", async () => {
     findManyMock.mockResolvedValue([
       {
         id: "u1",
-        url: "https://store.public.blob.vercel-storage.com/u/user-1/one.png",
+        url: "https://files.chainbytes.com/getpersonalbrand/u/user-1/one.png",
       },
       {
         id: "u2",
-        url: "https://store.public.blob.vercel-storage.com/u/user-1/two.jpg",
+        url: "https://files.chainbytes.com/getpersonalbrand/u/user-1/two.jpg",
       },
     ] as never)
     delMock.mockResolvedValue(undefined)
     deleteManyMock.mockResolvedValue({ count: 2 })
 
     await expect(deleteAllUploads("user-1")).resolves.toEqual({ deleted: 2 })
-    expect(delMock).toHaveBeenCalledWith([
-      "https://store.public.blob.vercel-storage.com/u/user-1/one.png",
-      "https://store.public.blob.vercel-storage.com/u/user-1/two.jpg",
+    expect(delMock.mock.calls).toEqual([
+      [      "https://files.chainbytes.com/getpersonalbrand/u/user-1/one.png"],
+      [      "https://files.chainbytes.com/getpersonalbrand/u/user-1/two.jpg"],
     ])
     expect(deleteManyMock).toHaveBeenCalledWith({ where: { userId: "user-1" } })
+  })
+
+  it("keeps the file while the published page still shows it", async () => {
+    const url = "https://files.chainbytes.com/getpersonalbrand/u/user-1/live.png"
+    findUniqueMock.mockResolvedValue({ id: "u1", userId: "user-1", url } as never)
+    siteMock.mockResolvedValue({ publishedContent: [{ data: { imageUrl: url } }] } as never)
+    expect(await deleteUserUpload({ userId: "user-1", url })).toMatchObject({ deleted: false })
+    expect(delMock).not.toHaveBeenCalled()
+    expect(deleteMock).not.toHaveBeenCalled()
+  })
+})
+
+describe("storage limits", () => {
+  const usage = (count: number, size = 0) => ({ _count: { _all: count }, _sum: { size } }) as never
+
+  it("frees quota by removing only images no page uses", async () => {
+    aggregateMock.mockResolvedValueOnce(usage(MAX_USER_UPLOAD_COUNT)).mockResolvedValue(usage(3))
+    siteMock.mockResolvedValue({ content: [{ url: "https://f/draft.png" }], publishedContent: [{ url: "https://f/live.png" }] } as never)
+    findManyMock.mockResolvedValue([
+      { id: "1", url: "https://f/draft.png" }, { id: "2", url: "https://f/live.png" }, { id: "3", url: "https://f/old.png" },
+    ] as never)
+    putMock.mockResolvedValue("https://f/new.png")
+    createMock.mockResolvedValue({ id: "new" } as never)
+    await expect(uploadUserImage({ userId: "user-1", file: PNG_BYTES })).resolves.toMatchObject({ id: "new" })
+    expect(delMock.mock.calls).toEqual([["https://f/old.png"]])
+    expect(findManyMock).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: "user-1", createdAt: { lt: expect.any(Date) } },
+    }))
+  })
+  it("stops when all accounts together fill the storage", async () => {
+    aggregateMock.mockResolvedValueOnce(usage(0)).mockResolvedValueOnce(usage(0, MAX_TOTAL_UPLOAD_BYTES))
+    await expect(uploadUserImage({ userId: "user-1", file: PNG_BYTES })).rejects.toMatchObject({ status: 507 })
+    expect(putMock).not.toHaveBeenCalled()
+  })
+  it("refuses a file that is not a readable picture", async () => {
+    vi.mocked(cleanImage).mockRejectedValueOnce(new Error("bad"))
+    await expect(uploadUserImage({ userId: "user-1", file: PNG_BYTES })).rejects.toMatchObject({ status: 415 })
+    expect(putMock).not.toHaveBeenCalled()
   })
 })

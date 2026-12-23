@@ -11,9 +11,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe("ImageField fallback when uploads are not configured", () => {
+const useLink = () => fireEvent.click(screen.getByRole("button", { name: "Use a link instead" }))
+
+describe("ImageField with a link", () => {
   it("labels the input and previews an HTTPS image", () => {
     render(<ImageField value="https://example.com/photo.png" onChange={vi.fn()} label="Profile photo" />)
+    useLink()
     expect(screen.getByLabelText("Profile photo").getAttribute("type")).toBe("url")
     expect(screen.getByRole("img").getAttribute("src")).toBe("https://example.com/photo.png")
   })
@@ -21,6 +24,7 @@ describe("ImageField fallback when uploads are not configured", () => {
   it("reports null when cleared and reports an edited URL", async () => {
     const onChange = vi.fn()
     const { rerender } = render(<ImageField value="https://example.com/photo.png" onChange={onChange} />)
+    useLink()
     await userEvent.clear(screen.getByLabelText("Image URL"))
     expect(onChange).toHaveBeenLastCalledWith(null)
     rerender(<ImageField value={null} onChange={onChange} />)
@@ -34,9 +38,8 @@ describe("ImageField fallback when uploads are not configured", () => {
   })
 })
 
-describe("ImageField when uploads are configured", () => {
+describe("ImageField uploads", () => {
   it("uploads a chosen file, shows progress, updates value, and allows removal", async () => {
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
 
     let resolveUpload!: (res: Response) => void
     const fetchMock = vi.fn().mockImplementation(
@@ -66,7 +69,7 @@ describe("ImageField when uploads are configured", () => {
     resolveUpload(
       new Response(
         JSON.stringify({
-          url: "https://store.public.blob.vercel-storage.com/u/user-1/photo.png",
+          url: "https://files.chainbytes.com/getpersonalbrand/u/user-1/photo.png",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
@@ -74,20 +77,20 @@ describe("ImageField when uploads are configured", () => {
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith(
-        "https://store.public.blob.vercel-storage.com/u/user-1/photo.png",
+        "https://files.chainbytes.com/getpersonalbrand/u/user-1/photo.png",
       )
     })
 
     rerender(
       <ImageField
-        value="https://store.public.blob.vercel-storage.com/u/user-1/photo.png"
+        value="https://files.chainbytes.com/getpersonalbrand/u/user-1/photo.png"
         onChange={onChange}
         label="Profile photo"
       />,
     )
 
     expect(screen.getByRole("img").getAttribute("src")).toBe(
-      "https://store.public.blob.vercel-storage.com/u/user-1/photo.png",
+      "https://files.chainbytes.com/getpersonalbrand/u/user-1/photo.png",
     )
 
     fetchMock.mockResolvedValueOnce(
@@ -99,17 +102,16 @@ describe("ImageField when uploads are configured", () => {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        url: "https://store.public.blob.vercel-storage.com/u/user-1/photo.png",
+        url: "https://files.chainbytes.com/getpersonalbrand/u/user-1/photo.png",
       }),
     })
   })
 
   it("uploads a dropped file via drag and drop", async () => {
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          url: "https://store.public.blob.vercel-storage.com/u/user-1/dropped.webp",
+          url: "https://files.chainbytes.com/getpersonalbrand/u/user-1/dropped.webp",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
@@ -130,13 +132,12 @@ describe("ImageField when uploads are configured", () => {
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith(
-        "https://store.public.blob.vercel-storage.com/u/user-1/dropped.webp",
+        "https://files.chainbytes.com/getpersonalbrand/u/user-1/dropped.webp",
       )
     })
   })
 
   it("shows clear errors for too large, wrong type, and quota reached", async () => {
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
     const fetchMock = vi.fn()
     vi.stubGlobal("fetch", fetchMock)
 

@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto"
-import { del, put } from "@vercel/blob"
+import { cleanImage } from "./clean-image"
+import { deleteFile, fileStoreConfigured, putFile } from "./file-store"
 import { prisma } from "./prisma"
 
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024 // 4 MB
 export const MAX_USER_UPLOAD_COUNT = 50
 export const MAX_USER_UPLOAD_BYTES = 100 * 1024 * 1024 // 100 MB
+// All accounts together: the store shares one disk (and its nightly backup) with other sites.
+export const MAX_TOTAL_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024 // 5 GB
+const UNUSED_AFTER_MS = 60 * 60 * 1000
 
 export type DetectedImageType = {
   contentType: "image/jpeg" | "image/png" | "image/webp" | "image/gif"
@@ -17,6 +21,7 @@ export type UploadErrorCode =
   | "TOO_LARGE"
   | "WRONG_TYPE"
   | "QUOTA_REACHED"
+  | "STORAGE_FULL"
   | "NOT_FOUND"
   | "FORBIDDEN"
   | "UNAUTHORIZED"
@@ -34,7 +39,7 @@ export class UploadError extends Error {
 }
 
 export function uploadsConfigured(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim())
+  return fileStoreConfigured()
 }
 
 /**
@@ -171,46 +176,67 @@ export async function uploadUserImage({
     )
   }
 
+  let image: Buffer<ArrayBuffer>
+  try {
+    image = await cleanImage(bytes, detected.ext)
+  } catch {
+    throw new UploadError("WRONG_TYPE", "This image is damaged or has too many pixels. Try another one.", 415)
+  }
+
+  if (!(await hasRoom(userId, image.byteLength))) {
+    await deleteUnusedUploads(userId)
+    if (!(await hasRoom(userId, image.byteLength))) {
+      throw new UploadError(
+        "QUOTA_REACHED",
+        "Upload quota reached (maximum 50 files and 100 MB per account).",
+        403,
+      )
+    }
+  }
+
+  const total = await prisma.upload.aggregate({ _sum: { size: true } })
+  if ((total._sum.size ?? 0) + image.byteLength > MAX_TOTAL_UPLOAD_BYTES) {
+    console.error("Image uploads are paused: the shared storage limit is reached.")
+    throw new UploadError("STORAGE_FULL", "Uploads are paused right now. Please try again later.", 507)
+  }
+
+  const pathname = `u/${userId}/${randomUUID()}.${detected.ext}`
+  const url = await putFile(pathname, image, detected.contentType)
+
+  try {
+    return await prisma.upload.create({
+      data: { userId, url, pathname, size: image.byteLength, contentType: detected.contentType },
+    })
+  } catch (error) {
+    await deleteFile(url).catch(() => undefined)
+    throw error
+  }
+}
+
+async function hasRoom(userId: string, size: number): Promise<boolean> {
   const usage = await prisma.upload.aggregate({
     where: { userId },
     _count: { _all: true },
     _sum: { size: true },
   })
+  return usage._count._all < MAX_USER_UPLOAD_COUNT && (usage._sum.size ?? 0) + size <= MAX_USER_UPLOAD_BYTES
+}
 
-  const currentCount = usage._count._all
-  const currentBytes = usage._sum.size ?? 0
-
-  if (
-    currentCount >= MAX_USER_UPLOAD_COUNT ||
-    currentBytes + bytes.byteLength > MAX_USER_UPLOAD_BYTES
-  ) {
-    throw new UploadError(
-      "QUOTA_REACHED",
-      "Upload quota reached (maximum 50 files and 100 MB per account).",
-      403,
-    )
-  }
-
-  const pathname = `u/${userId}/${randomUUID()}.${detected.ext}`
-  const blob = await put(pathname, Buffer.from(bytes), {
-    access: "public",
-    addRandomSuffix: false,
-    contentType: detected.contentType,
+/** Frees quota: replaced images have no other way to go, because the editor only knows the current one. */
+async function deleteUnusedUploads(userId: string) {
+  const site = await prisma.site.findUnique({
+    where: { userId },
+    select: { content: true, publishedContent: true },
   })
-
-  try {
-    return await prisma.upload.create({
-      data: {
-        userId,
-        url: blob.url,
-        pathname: blob.pathname || pathname,
-        size: bytes.byteLength,
-        contentType: detected.contentType,
-      },
-    })
-  } catch (error) {
-    await del(blob.url).catch(() => undefined)
-    throw error
+  const used = JSON.stringify([site?.content, site?.publishedContent])
+  const uploads = await prisma.upload.findMany({
+    // Recent uploads may belong to an editor that has not saved yet.
+    where: { userId, createdAt: { lt: new Date(Date.now() - UNUSED_AFTER_MS) } },
+    select: { id: true, url: true },
+  })
+  for (const upload of uploads.filter((upload) => !used.includes(upload.url))) {
+    await deleteFile(upload.url)
+    await prisma.upload.delete({ where: { id: upload.id } })
   }
 }
 
@@ -247,7 +273,13 @@ export async function deleteUserUpload({
     )
   }
 
-  await del(upload.url)
+  // The live page keeps its image until the change is published. deleteUnusedUploads removes it later.
+  const site = await prisma.site.findUnique({ where: { userId }, select: { publishedContent: true } })
+  if (JSON.stringify(site?.publishedContent ?? null).includes(upload.url)) {
+    return { deleted: false, id: upload.id, url: upload.url }
+  }
+
+  await deleteFile(upload.url)
   await prisma.upload.delete({
     where: { id: upload.id },
   })
@@ -267,7 +299,7 @@ export async function deleteAllUploads(
     return { deleted: 0 }
   }
 
-  await del(uploads.map((upload) => upload.url))
+  await Promise.all(uploads.map((upload) => deleteFile(upload.url)))
 
   await prisma.upload.deleteMany({
     where: { userId },

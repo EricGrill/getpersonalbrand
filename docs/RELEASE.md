@@ -38,7 +38,7 @@ Rollback: rerun the `production` job of an earlier pipeline.
 
 ## Not configured (features stay off until set)
 
-- `BLOB_READ_WRITE_TOKEN`: image uploads. Vercel Blob is usage-billed on Pro, so it was left off under the free-tier rule.
+- `FILES_S3_*`: image uploads, stored on lando (`files.chainbytes.com`) since 2026-12-23.
 - `VERCEL_TOKEN` / `VERCEL_PROJECT_ID` / `VERCEL_TEAM_ID` in the **app** runtime: custom domains for users (written against the Vercel API, which is gone; needs a new domain backend). Needs a project-scoped token.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google sign-in.
 - `ADMIN_EMAILS`: admin review queue. Set to the owner's address in app.env.

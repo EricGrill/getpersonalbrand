@@ -68,7 +68,7 @@ Only `DATABASE_URL` and `NEXTAUTH_SECRET` are required by the server env parser.
 | `NEXTAUTH_URL`, `NEXT_PUBLIC_APP_DOMAIN`, `NEXT_PUBLIC_SITE_URL_MODE` | Auth callback origin; link host (default `getpersonalbrand.com`); public link mode (`path` by default, or `subdomain`). Set the public host for local and preview links. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Enable Google OAuth when both are configured. |
 | `CUSTOM_DOMAIN_IP` | Turns on custom domains: the public IPv4 of the server. See `docs/CUSTOM_DOMAINS.md`. |
-| `BLOB_READ_WRITE_TOKEN` | Image uploads (Vercel Blob). |
+| `FILES_S3_BUCKET`, `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY` | Turns on image uploads. Files go to our own S3 store, `https://files.chainbytes.com` (`FILES_S3_ENDPOINT` overrides it). |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email delivery via Resend when configured. Without a key the helper logs a disabled-delivery notice and returns `{ sent: false }`. A key requires a sender address. |
 | `ADMIN_EMAILS`, `CRON_SECRET`, `ANALYTICS_SALT`, `TEST_DATABASE_URL` | Comma-separated admin emails; future cron protection and analytics hashing; optional isolated integration test database. |
 
