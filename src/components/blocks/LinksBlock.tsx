@@ -1,35 +1,13 @@
 "use client"
 
-import type { ComponentType, CSSProperties } from "react"
+import { useRef } from "react"
 import { LinksBlock as LinksBlockType, LinkItem } from "@/types/blocks"
 import { resolveTemplate } from "@/lib/templates"
-import {
-  Twitter,
-  Linkedin,
-  Github,
-  Instagram,
-  Youtube,
-  Globe,
-  Mail,
-  Facebook,
-  Link as LinkIcon,
-  Plus,
-  Trash2,
-  GripVertical,
-} from "lucide-react"
+import { applyLinkUrl, detectLinkPlatform, LINK_ICON_OPTIONS, linkUrlError } from "@/lib/link-platforms"
+import { safeHref } from "@/lib/safe-url"
+import { Plus, Trash2, GripVertical } from "lucide-react"
 import { externalLinkProps, focusRing, inkStyle, safeOutboundHref } from "./safe-href"
-
-const ICON_MAP: Record<string, ComponentType<{ className?: string; style?: CSSProperties }>> = {
-  twitter: Twitter,
-  linkedin: Linkedin,
-  github: Github,
-  instagram: Instagram,
-  youtube: Youtube,
-  facebook: Facebook,
-  website: Globe,
-  email: Mail,
-  default: LinkIcon,
-}
+import { LINK_ICON_MAP } from "./link-icons"
 
 interface Props {
   block: LinksBlockType
@@ -56,11 +34,33 @@ export function LinksBlock({
 }: Props) {
   const templateId = resolveTemplate(template)
   const { links } = block.data
+  const iconOverrides = useRef(new Set(links.flatMap((link) => {
+    const platform = detectLinkPlatform(link.url)
+    return platform && platform.icon !== link.icon ? [link.id] : []
+  })))
 
   const handleLinkChange = (linkId: string, field: keyof LinkItem, value: string) => {
     onUpdate?.({
       links: links.map((link) => (link.id === linkId ? { ...link, [field]: value } : link)),
     })
+  }
+
+  const handleUrlChange = (link: LinkItem, value: string) => {
+    onUpdate?.({
+      links: links.map((item) => item.id === link.id
+        ? applyLinkUrl(item, value, iconOverrides.current.has(item.id))
+        : item),
+    })
+  }
+
+  const handleIconChange = (linkId: string, value: string) => {
+    iconOverrides.current.add(linkId)
+    handleLinkChange(linkId, "icon", value)
+  }
+
+  const normalizeUrl = (link: LinkItem) => {
+    const normalized = safeHref(link.url)
+    if (normalized) handleLinkChange(link.id, "url", normalized)
   }
 
   const addLink = () => {
@@ -70,6 +70,7 @@ export function LinksBlock({
   }
 
   const removeLink = (linkId: string) => {
+    iconOverrides.current.delete(linkId)
     onUpdate?.({ links: links.filter((link) => link.id !== linkId) })
   }
 
@@ -92,15 +93,17 @@ export function LinksBlock({
     <div data-links-layout={templateId} className={FRAME[templateId]} style={inkStyle(primaryColor)}>
       <div className={templateId === "modern" ? "space-y-4" : templateId === "bold" ? "space-y-2" : "space-y-0"}>
         {links.map((link) => {
-          const Icon = ICON_MAP[link.icon] || ICON_MAP.default
+          const Icon = LINK_ICON_MAP[link.icon] || LINK_ICON_MAP.default
           const href = safeOutboundHref(link.url)
+          const urlError = linkUrlError(link.url)
+          const urlErrorId = `link-${link.id}-url-error`
 
           if (isEditing) {
             return (
               <div key={link.id} className="flex min-w-0 flex-wrap items-center gap-2">
                 <GripVertical className="h-5 w-5 shrink-0 text-gray-400" aria-hidden="true" />
                 <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border-2 border-dashed border-gray-300 px-3 py-2">
-                  <Icon className="h-5 w-5 shrink-0" style={{ color: primaryColor }} aria-hidden="true" />
+                  <Icon data-link-icon={link.icon} className="h-5 w-5 shrink-0" style={{ color: primaryColor }} aria-hidden="true" />
                   <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
                     <input
                       type="text"
@@ -110,31 +113,31 @@ export function LinksBlock({
                       className={`min-w-0 flex-1 border-b border-gray-300 bg-transparent text-sm font-medium ${focusRing}`}
                       placeholder="Label"
                     />
-                    <input
-                      type="text"
-                      value={link.url}
-                      aria-label={`URL for ${link.label || "link"}`}
-                      onChange={(event) => handleLinkChange(link.id, "url", event.target.value)}
-                      className={`min-w-0 flex-1 border-b border-gray-300 bg-transparent text-sm text-gray-500 ${focusRing}`}
-                      placeholder="https://..."
-                    />
+                    <div className="min-w-0 flex-1">
+                      <input
+                        type="text"
+                        value={link.url}
+                        aria-label={`URL for ${link.label || "link"}`}
+                        aria-invalid={Boolean(urlError)}
+                        aria-describedby={urlError ? urlErrorId : undefined}
+                        onChange={(event) => handleUrlChange(link, event.target.value)}
+                        onBlur={() => normalizeUrl(link)}
+                        className={`w-full border-b border-gray-300 bg-transparent text-sm text-gray-500 ${focusRing}`}
+                        placeholder="linkedin.com/in/you or you@example.com"
+                      />
+                      {urlError && <p id={urlErrorId} role="alert" className="mt-1 text-xs text-red-600">{urlError}</p>}
+                    </div>
                   </div>
                 </div>
                 <select
                   value={link.icon}
                   aria-label={`Icon for ${link.label || "link"}`}
-                  onChange={(event) => handleLinkChange(link.id, "icon", event.target.value)}
+                  onChange={(event) => handleIconChange(link.id, event.target.value)}
                   className={`rounded border border-gray-300 px-2 py-1 text-sm ${focusRing}`}
                 >
-                  <option value="twitter">Twitter</option>
-                  <option value="linkedin">LinkedIn</option>
-                  <option value="github">GitHub</option>
-                  <option value="instagram">Instagram</option>
-                  <option value="youtube">YouTube</option>
-                  <option value="facebook">Facebook</option>
-                  <option value="website">Website</option>
-                  <option value="email">Email</option>
-                  <option value="default">Link</option>
+                  {LINK_ICON_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
                 </select>
                 <button
                   type="button"
@@ -151,7 +154,7 @@ export function LinksBlock({
           if (!href) {
             return (
               <p key={link.id} className={`${publicClass} border-transparent`} style={{ color: "var(--gpb-muted, #475569)" }}>
-                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <Icon data-link-icon={link.icon} className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>{link.label}</span>
               </p>
             )
@@ -166,7 +169,7 @@ export function LinksBlock({
               onClick={() => onLinkClick?.(link.id)}
               {...externalLinkProps(href)}
             >
-              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <Icon data-link-icon={link.icon} className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{link.label}</span>
             </a>
           )

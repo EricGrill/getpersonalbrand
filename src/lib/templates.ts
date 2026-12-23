@@ -36,7 +36,7 @@ export const TEMPLATES: Template[] = [
         type: "links",
         data: {
           links: [
-            { id: "l1", label: "Twitter", url: "", icon: "twitter" },
+            { id: "l1", label: "X", url: "", icon: "twitter" },
             { id: "l2", label: "LinkedIn", url: "", icon: "linkedin" },
             { id: "l3", label: "GitHub", url: "", icon: "github" },
           ],
@@ -102,7 +102,7 @@ export const TEMPLATES: Template[] = [
         type: "links",
         data: {
           links: [
-            { id: "l1", label: "Twitter", url: "", icon: "twitter" },
+            { id: "l1", label: "X", url: "", icon: "twitter" },
             { id: "l2", label: "Instagram", url: "", icon: "instagram" },
             { id: "l3", label: "YouTube", url: "", icon: "youtube" },
           ],

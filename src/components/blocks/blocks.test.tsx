@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { AboutBlock } from "./AboutBlock"
 import { ContactBlock } from "./ContactBlock"
@@ -19,6 +20,72 @@ const hero = (imageUrl: string | null): HeroBlockType => ({
   id: "hero-1",
   type: "hero",
   data: { name: "Ada Lovelace", headline: "Mathematician", bio: "First programmer.", imageUrl },
+})
+
+function EditableLinks() {
+  const [block, setBlock] = useState<LinksBlockType>({
+    id: "links-1",
+    type: "links",
+    data: { links: [{ id: "link-1", label: "New Link", url: "", icon: "default" }] },
+  })
+  return <LinksBlock block={block} isEditing onUpdate={(data) => setBlock((current) => ({ ...current, data }))} />
+}
+
+describe("link editing", () => {
+  it("detects the platform and normalizes a pasted bare URL on blur", () => {
+    render(<EditableLinks />)
+    const url = screen.getByLabelText("URL for New Link")
+    fireEvent.change(url, { target: { value: "tiktok.com/@jane" } })
+
+    expect((screen.getByPlaceholderText("Label") as HTMLInputElement).value).toBe("TikTok")
+    expect((screen.getByLabelText("Icon for TikTok") as HTMLSelectElement).value).toBe("tiktok")
+    expect(document.querySelector('[data-link-icon="tiktok"]')).toBeTruthy()
+    expect(screen.getByRole("option", { name: "X" })).toBeTruthy()
+    expect(screen.getByRole("option", { name: "Threads" })).toBeTruthy()
+    expect(screen.getByRole("option", { name: "Bluesky" })).toBeTruthy()
+    expect(screen.getByRole("option", { name: "Spotify" })).toBeTruthy()
+    expect(screen.getByRole("option", { name: "Substack" })).toBeTruthy()
+    expect(screen.queryByRole("option", { name: "Twitter" })).toBeNull()
+
+    fireEvent.blur(url)
+    expect((url as HTMLInputElement).value).toBe("https://tiktok.com/@jane")
+  })
+
+  it("keeps a manual icon override when the URL changes", () => {
+    render(<EditableLinks />)
+    const url = screen.getByLabelText("URL for New Link")
+    fireEvent.change(url, { target: { value: "x.com/jane" } })
+    fireEvent.change(screen.getByLabelText("Icon for X"), { target: { value: "website" } })
+    fireEvent.change(url, { target: { value: "github.com/jane" } })
+
+    expect((screen.getByLabelText("Icon for GitHub") as HTMLSelectElement).value).toBe("website")
+    expect((screen.getByPlaceholderText("Label") as HTMLInputElement).value).toBe("GitHub")
+  })
+
+  it("shows a field error while typing and clears it for a bare email", () => {
+    render(<EditableLinks />)
+    const url = screen.getByLabelText("URL for New Link")
+    fireEvent.change(url, { target: { value: "not a URL" } })
+
+    expect(screen.getByRole("alert").textContent).toBe("Enter a valid website or email address.")
+    expect(url.getAttribute("aria-invalid")).toBe("true")
+
+    fireEvent.change(url, { target: { value: "jane@example.com" } })
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect((screen.getByLabelText("Icon for Email") as HTMLSelectElement).value).toBe("email")
+    fireEvent.blur(url)
+    expect((url as HTMLInputElement).value).toBe("mailto:jane@example.com")
+  })
+
+  it("renders existing twitter values with the X icon", () => {
+    const block: LinksBlockType = {
+      id: "links-1",
+      type: "links",
+      data: { links: [{ id: "x", label: "Follow me", url: "https://x.com/jane", icon: "twitter" }] },
+    }
+    render(<LinksBlock block={block} />)
+    expect(document.querySelector('[data-link-icon="twitter"]')).toBeTruthy()
+  })
 })
 
 describe("outbound URLs", () => {

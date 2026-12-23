@@ -28,6 +28,17 @@ describe("site content validation", () => {
     expect(blocksSchema.safeParse([{ ...createBlock("contact"), data: { title: "", email: null, calendarUrl: "javascript:alert(1)", showForm: false } }]).success).toBe(false)
   })
 
+  it("normalizes bare domains and email addresses in saved links", () => {
+    const block = createBlock("links")
+    if (block.type !== "links") throw new Error("fixture")
+    block.data.links[0].url = "linkedin.com/in/jane"
+    block.data.links[1].url = "jane@example.com"
+    const parsed = blocksSchema.parse([block])[0]
+    expect(parsed.type === "links" && parsed.data.links.map((link) => link.url)).toEqual([
+      "https://linkedin.com/in/jane", "mailto:jane@example.com",
+    ])
+  })
+
   it("rejects unknown block types, fields, duplicate IDs and 31 blocks", () => {
     expect(blocksSchema.safeParse([{ id: "x", type: "script", data: {} }]).success).toBe(false)
     expect(siteContentSchema.safeParse({ ...content(), siteId: "other" }).success).toBe(false)

@@ -125,7 +125,7 @@ export const createBlock = (type: BlockType): Block => {
         type: "links",
         data: {
           links: [
-            { id: crypto.randomUUID(), label: "Twitter", url: "", icon: "twitter" },
+            { id: crypto.randomUUID(), label: "X", url: "", icon: "twitter" },
             { id: crypto.randomUUID(), label: "LinkedIn", url: "", icon: "linkedin" },
           ],
         },

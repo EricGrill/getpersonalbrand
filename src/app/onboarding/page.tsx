@@ -1,9 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { TEMPLATES, cloneTemplateBlocks, Template } from "@/lib/templates"
 import { siteContentSchema } from "@/lib/validation/site-content"
+import { applyLinkUrl, LINK_ICON_OPTIONS, linkUrlError } from "@/lib/link-platforms"
+import { safeHref } from "@/lib/safe-url"
 import { Check, ArrowRight, ArrowLeft, Loader2 } from "lucide-react"
 
 type Step = "template" | "profile" | "links" | "complete"
@@ -18,11 +20,12 @@ export default function OnboardingPage() {
     bio: "",
   })
   const [links, setLinks] = useState([
-    { label: "Twitter", url: "", icon: "twitter" },
+    { label: "X", url: "", icon: "twitter" },
     { label: "LinkedIn", url: "", icon: "linkedin" },
   ])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const iconOverrides = useRef(new Set<number>())
 
   const handleTemplateSelect = (template: Template) => {
     setSelectedTemplate(template)
@@ -52,7 +55,7 @@ export default function OnboardingPage() {
   }
 
   const handleComplete = async () => {
-    if (!selectedTemplate || saving) return
+    if (!selectedTemplate || saving || links.some((link) => linkUrlError(link.url))) return
 
     setSaving(true)
     setError(null)
@@ -105,10 +108,20 @@ export default function OnboardingPage() {
     }
   }
 
-  const handleLinkChange = (index: number, field: string, value: string) => {
-    setLinks((prev) =>
-      prev.map((link, i) => (i === index ? { ...link, [field]: value } : link))
-    )
+  const handleLinkChange = (index: number, field: "label" | "url" | "icon", value: string) => {
+    if (field === "icon") iconOverrides.current.add(index)
+    setLinks((prev) => prev.map((link, i) => {
+      if (i !== index) return link
+      if (field === "url") return applyLinkUrl(link, value, iconOverrides.current.has(index))
+      return { ...link, [field]: value }
+    }))
+  }
+
+  const normalizeLinkUrl = (index: number) => {
+    setLinks((prev) => prev.map((link, i) => {
+      const normalized = i === index ? safeHref(link.url) : null
+      return normalized ? { ...link, url: normalized } : link
+    }))
   }
 
   const addLink = () => {
@@ -291,48 +304,54 @@ export default function OnboardingPage() {
               </p>
 
               <div className="space-y-3 mb-6">
-                {links.map((link, index) => (
-                  <div key={index} className="flex flex-col sm:flex-row gap-3">
-                    <select
-                      aria-label={`Link ${index + 1} icon`}
-                      value={link.icon}
-                      onChange={(e) =>
-                        handleLinkChange(index, "icon", e.target.value)
-                      }
-                      className="px-3 py-2 border border-gray-300 rounded-lg"
-                    >
-                      <option value="twitter">Twitter</option>
-                      <option value="linkedin">LinkedIn</option>
-                      <option value="github">GitHub</option>
-                      <option value="instagram">Instagram</option>
-                      <option value="youtube">YouTube</option>
-                      <option value="website">Website</option>
-                      <option value="email">Email</option>
-                    </select>
-                    <input
-                      type="text"
-                      aria-label={`Link ${index + 1} label`}
-                      maxLength={200}
-                      value={link.label}
-                      onChange={(e) =>
-                        handleLinkChange(index, "label", e.target.value)
-                      }
-                      className="w-full sm:w-32 px-3 py-2 border border-gray-300 rounded-lg"
-                      placeholder="Label"
-                    />
-                    <input
-                      type="url"
-                      aria-label={`Link ${index + 1} URL`}
-                      maxLength={2048}
-                      value={link.url}
-                      onChange={(e) =>
-                        handleLinkChange(index, "url", e.target.value)
-                      }
-                      className="min-w-0 flex-1 px-3 py-2 border border-gray-300 rounded-lg"
-                      placeholder="https://..."
-                    />
-                  </div>
-                ))}
+                {links.map((link, index) => {
+                  const urlError = linkUrlError(link.url)
+                  const urlErrorId = `onboarding-link-${index}-url-error`
+                  return (
+                    <div key={index} className="flex flex-col sm:flex-row gap-3">
+                      <select
+                        aria-label={`Link ${index + 1} icon`}
+                        value={link.icon}
+                        onChange={(e) =>
+                          handleLinkChange(index, "icon", e.target.value)
+                        }
+                        className="px-3 py-2 border border-gray-300 rounded-lg"
+                      >
+                        {LINK_ICON_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        aria-label={`Link ${index + 1} label`}
+                        maxLength={200}
+                        value={link.label}
+                        onChange={(e) =>
+                          handleLinkChange(index, "label", e.target.value)
+                        }
+                        className="w-full sm:w-32 px-3 py-2 border border-gray-300 rounded-lg"
+                        placeholder="Label"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <input
+                          type="text"
+                          aria-label={`Link ${index + 1} URL`}
+                          aria-invalid={Boolean(urlError)}
+                          aria-describedby={urlError ? urlErrorId : undefined}
+                          maxLength={2048}
+                          value={link.url}
+                          onChange={(e) =>
+                            handleLinkChange(index, "url", e.target.value)
+                          }
+                          onBlur={() => normalizeLinkUrl(index)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          placeholder="tiktok.com/@you or you@example.com"
+                        />
+                        {urlError && <p id={urlErrorId} role="alert" className="mt-1 text-sm text-red-700">{urlError}</p>}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
 
               <button

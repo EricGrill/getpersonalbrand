@@ -6,6 +6,9 @@ describe("safeHref", () => {
     [" HTTPS://Example.COM/hello world ", "https://example.com/hello%20world"],
     ["http://example.com", "http://example.com/"],
     ["mailto:hello@example.com?subject=Hello", "mailto:hello@example.com?subject=Hello"],
+    ["example.com/hello", "https://example.com/hello"],
+    ["www.example.com:8080/hello", "https://www.example.com:8080/hello"],
+    ["hello@example.com", "mailto:hello@example.com"],
   ])("normalizes allowed URL %s", (input, expected) => {
     expect(safeHref(input)).toBe(expected)
   })

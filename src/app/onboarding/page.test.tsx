@@ -33,11 +33,34 @@ describe("onboarding", () => {
     const fetch = vi.fn()
     vi.stubGlobal("fetch", fetch)
     enterLinks()
-    fireEvent.change(screen.getByLabelText("Link 1 URL"), { target: { value: "javascript:alert(1)" } })
+    const field = screen.getByLabelText("Link 1 URL")
+    fireEvent.change(field, { target: { value: "javascript:alert(1)" } })
+    expect(screen.getByRole("alert").textContent).toBe("Enter a valid website or email address.")
+    expect(field.getAttribute("aria-invalid")).toBe("true")
     fireEvent.click(screen.getByRole("button", { name: /Create My Site/ }))
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy())
     expect(fetch).not.toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it("detects a pasted platform and saves its normalized URL", async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true })
+    vi.stubGlobal("fetch", fetch)
+    enterLinks()
+
+    expect((screen.getByLabelText("Link 1 label") as HTMLInputElement).value).toBe("X")
+    expect((screen.getByLabelText("Link 1 icon") as HTMLSelectElement).value).toBe("twitter")
+    expect(screen.queryByRole("option", { name: "Twitter" })).toBeNull()
+
+    fireEvent.change(screen.getByLabelText("Link 1 URL"), { target: { value: "tiktok.com/@jane" } })
+    expect((screen.getByLabelText("Link 1 label") as HTMLInputElement).value).toBe("TikTok")
+    expect((screen.getByLabelText("Link 1 icon") as HTMLSelectElement).value).toBe("tiktok")
+    fireEvent.click(screen.getByRole("button", { name: /Create My Site/ }))
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/editor"))
+    const payload = JSON.parse(fetch.mock.calls[0][1].body)
+    const link = payload.blocks.find((block: { type: string }) => block.type === "links").data.links[0]
+    expect(link).toMatchObject({ label: "TikTok", url: "https://tiktok.com/@jane", icon: "tiktok" })
   })
 
   it("keeps user inputs after a failed save and supports retry", async () => {
