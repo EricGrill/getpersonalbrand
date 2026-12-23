@@ -14,6 +14,7 @@ Source: [getpersonalbrand.com Linear project](https://linear.app/chainbytes/proj
 
 * **Routes:** `/s/[username]` renders a site by username; `/d/[domain]` renders by custom domain. Only the proxy rewrites to them.
 * **Tracking:** `POST /api/analytics/track` with `{ siteId, eventType: "page_view" | "link_click", linkId?, referrer? }` tracks published sites. `POST /api/analytics/marketing` with `{ path, eventType: "page_view" | "builder_start" | "signup", referrer? }` tracks the cookieless public marketing funnel; `/admin/analytics` is its read-only admin report.
+* **Google Analytics 4** runs separately on the apex host for known marketing and app paths. Keep customer routes out of both the consent check and the tag. The production image sets `NEXT_PUBLIC_GOOGLE_ANALYTICS_ID` at build time. Without it the integration is off. `GET /api/analytics/consent` uses [local country data](../data/dbip/README.md) to require opt-in for EU, UK and unknown locations. Only the isolated `/api/analytics/frame` document loads Google’s script. Send explicit page views with fixed titles and allowlisted paths, omitting referrers, queries and fragments.
 * **Contact:** `POST /api/contact` with `{ siteId, name, email, message, website }` (`website` is a honeypot and must be empty).
 * **Reports:** public pages link to `/report?site=<username>`.
 * **Block data shapes** in `src/types/blocks.ts` do not change. `theme.template` is `modern`, `bold` or `classic`.
