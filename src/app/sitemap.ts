@@ -34,10 +34,10 @@ const getSitemapSites = unstable_cache(
 )
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const marketingPages = ["", "/names", "/privacy", "/terms", "/acceptable-use"].map((path) => ({
+  const marketingPages = ["", "/about", "/names", "/privacy", "/terms", "/acceptable-use"].map((path) => ({
     url: appUrl(path),
     changeFrequency: "weekly" as const,
-    priority: path === "" ? 1 : path === "/names" ? 0.8 : 0.3,
+    priority: path === "" ? 1 : path === "/names" ? 0.8 : path === "/about" ? 0.5 : 0.3,
   }))
   const sites = await getSitemapSites()
 

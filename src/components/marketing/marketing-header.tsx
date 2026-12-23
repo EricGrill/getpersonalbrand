@@ -25,6 +25,12 @@ export async function MarketingHeader() {
         </Link>
         <nav className="flex items-center gap-1 sm:gap-5" aria-label="Main navigation">
           <Link
+            href="/about"
+            className="hidden whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 min-[520px]:inline sm:px-3"
+          >
+            About
+          </Link>
+          <Link
             href="/names"
             className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
           >
