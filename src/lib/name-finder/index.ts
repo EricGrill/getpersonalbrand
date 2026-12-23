@@ -1,4 +1,4 @@
-import { aiConfigured, aiNames } from "./ai"
+import { aiConfigured, aiNames, RefusedBrief } from "./ai"
 import { checkDomains, type DomainResult } from "./availability"
 import { toIdeas, wordplayNames, type NameIdea, type NameRequest } from "./names"
 
@@ -19,13 +19,14 @@ function rank(found: FoundName): number {
   return found.score + (com ? 100 : 0) + free.length * 5
 }
 
-export async function findNames(request: NameRequest): Promise<NameResults> {
+export async function findNames(request: NameRequest, useAi = true): Promise<NameResults> {
   let ideas: NameIdea[] = []
   let source: NameResults["source"] = "ai"
-  if (aiConfigured()) {
+  if (useAi && aiConfigured()) {
     try {
       ideas = toIdeas(await aiNames(request, IDEAS_PER_SEARCH + 6), request.avoid)
     } catch (error) {
+      if (error instanceof RefusedBrief) throw error
       console.error("Name finder AI failed:", error instanceof Error ? error.message : "unknown error")
     }
   }

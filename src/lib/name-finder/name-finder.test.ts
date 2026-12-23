@@ -55,6 +55,21 @@ describe("parseNames", () => {
   })
 })
 
+describe("refusals", () => {
+  it("never falls back to word mixing for a refused brief", async () => {
+    vi.stubEnv("NAME_AI_URL", "http://ai.test/v1")
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"refused":true}' } }] })))
+    await expect(findNames(request)).rejects.toThrow("can't suggest names")
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+  it("skips the AI once its daily allowance is spent", async () => {
+    vi.stubEnv("NAME_AI_URL", "http://ai.test/v1")
+    fetchMock.mockImplementation(async () => new Response("", { status: 404 }))
+    expect((await findNames(request, false)).source).toBe("basic")
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("http://ai.test"))).toBe(false)
+  })
+})
+
 describe("checkDomains", () => {
   it("maps 200 to taken, 404 to available and everything else to unknown", async () => {
     fetchMock.mockImplementation(async (url: string) => {
