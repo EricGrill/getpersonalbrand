@@ -52,6 +52,14 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id
         token.username = user.username
+        return token
+      }
+      if (typeof token.id === "string" && token.id) {
+        const existing = await prisma.user.findUnique({
+          where: { id: token.id },
+          select: { username: true, disabledAt: true },
+        })
+        if (existing && !existing.disabledAt) token.username = existing.username
       }
       return token
     },

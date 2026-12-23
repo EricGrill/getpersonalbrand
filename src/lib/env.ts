@@ -22,6 +22,7 @@ export const envSchema = z.object({
   FILES_S3_SECRET_ACCESS_KEY: optionalString,
   RESEND_API_KEY: optionalString,
   EMAIL_FROM: optionalString,
+  SUPPORT_EMAIL: optionalString,
   ADMIN_EMAILS: z.string().optional().transform((value) =>
     (value ?? "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean),
   ),

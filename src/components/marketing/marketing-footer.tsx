@@ -7,6 +7,7 @@ const links = [
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/acceptable-use", label: "Acceptable use" },
+  { href: "/support", label: "Support" },
 ]
 
 export function MarketingFooter() {

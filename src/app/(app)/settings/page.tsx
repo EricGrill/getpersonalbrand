@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { siteUrl } from "@/lib/site-url"
+import { AccountSettings } from "./account/account-settings"
 import { DomainManager } from "./domain-manager"
 
 export default async function SettingsPage() {
@@ -64,6 +65,12 @@ export default async function SettingsPage() {
             </a>
           </div>
         </div>
+
+        <AccountSettings
+          name={user.name}
+          username={user.username}
+          hasPassword={Boolean(user.passwordHash)}
+        />
       </section>
 
       {/* Domains Section */}
