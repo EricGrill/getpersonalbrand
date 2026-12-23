@@ -4,6 +4,8 @@ import { domainToASCII } from "node:url"
 import { Prisma, type Domain } from "@prisma/client"
 import { prisma } from "./prisma"
 import { checkDns, DnsUnavailable, dnsRecords, domainsConfigured, serverIp, type DnsCheck } from "./domain-dns"
+import { probeHttps } from "./domain-probe"
+import { isDomainServing } from "./domain-status"
 import { rateLimit } from "./rate-limit"
 
 const HOUR_MS = 60 * 60 * 1000
@@ -14,6 +16,8 @@ const VERIFIED_RECHECK_MS = 24 * HOUR_MS
 const RECHECK_BATCH = 10
 /** Let's Encrypt limits are shared by every site on the server, so cap new certificates. */
 const NEW_DOMAINS_PER_DAY = 40
+export const DOMAIN_SYNC_ID = "default"
+const clearedServing = { servingAt: null, servingCheckedAt: null, servingError: null }
 
 export class DomainError extends Error {
   constructor(message: string, public readonly status = 400, public readonly domain?: Domain) {
@@ -108,6 +112,7 @@ async function syncDomain(domainId: string, userId?: string) {
       // Keep the current status: a lookup outage must not take a working site offline.
       const updated = await tx.domain.update({ where: { id: domain.id }, data: {
         verification, lastCheckedAt: new Date(), lastError: error.message,
+        ...(domain.status === "verified" ? {} : clearedServing),
       } })
       return { domain: updated, error: new DomainError(error.message, 502, updated) }
     }
@@ -124,12 +129,87 @@ async function syncDomain(domainId: string, userId?: string) {
       status: verified ? "verified" : owned ? "misconfigured" : "pending_verification",
       lastError, verification, lastCheckedAt: new Date(),
       verifiedAt: verified ? domain.verifiedAt ?? new Date() : null,
+      ...(verified ? {} : clearedServing),
     } })
     return { domain: updated, error: null }
   })
   // Throw outside the transaction so the row's new details are committed.
   if (result.error) throw result.error
+  if (result.domain.status === "verified") return probeDomain(result.domain.id)
   return result.domain
+}
+
+async function probeDomain(domainId: string, now = new Date()): Promise<Domain> {
+  const domain = await prisma.domain.findUnique({ where: { id: domainId } })
+  if (!domain) throw new DomainError("Domain not found", 404)
+  if (domain.status !== "verified") return domain
+  const result = await probeHttps(domain.domain)
+  return prisma.domain.update({
+    where: { id: domain.id },
+    data: result.ok
+      ? { servingAt: now, servingCheckedAt: now, servingError: null }
+      : { servingAt: null, servingCheckedAt: now, servingError: result.error },
+  })
+}
+
+async function probeVerifiedDomains(now: Date): Promise<void> {
+  const verified = await prisma.domain.findMany({
+    where: { status: "verified", verifiedAt: { not: null } },
+    select: { id: true },
+  })
+  await Promise.allSettled(verified.map(({ id }) => probeDomain(id, now)))
+}
+
+export async function getDomainSync() {
+  return prisma.domainSync.findUnique({ where: { id: DOMAIN_SYNC_ID } })
+}
+
+export async function recordDomainSync(now = new Date()): Promise<void> {
+  await prisma.domainSync.upsert({
+    where: { id: DOMAIN_SYNC_ID },
+    create: { id: DOMAIN_SYNC_ID, lastSyncAt: now, lastSyncError: null },
+    update: { lastSyncAt: now, lastSyncError: null },
+  })
+}
+
+export async function recordRouteWrite(now = new Date()): Promise<void> {
+  await prisma.domainSync.upsert({
+    where: { id: DOMAIN_SYNC_ID },
+    create: { id: DOMAIN_SYNC_ID, lastRouteWriteAt: now },
+    update: { lastRouteWriteAt: now },
+  })
+}
+
+export async function recordDomainSyncError(message: string): Promise<void> {
+  await prisma.domainSync.upsert({
+    where: { id: DOMAIN_SYNC_ID },
+    create: { id: DOMAIN_SYNC_ID, lastSyncError: message },
+    update: { lastSyncError: message },
+  })
+}
+
+export async function listVerifiedNotServing(now = new Date()) {
+  const [domains, sync] = await Promise.all([
+    prisma.domain.findMany({
+      where: { status: "verified", verifiedAt: { not: null } },
+      orderBy: { domain: "asc" },
+      select: {
+        id: true,
+        domain: true,
+        status: true,
+        lastError: true,
+        servingAt: true,
+        servingCheckedAt: true,
+        servingError: true,
+        site: { select: { user: { select: { username: true, email: true } } } },
+      },
+    }),
+    getDomainSync(),
+  ])
+  return {
+    sync,
+    domains: domains.filter((domain) => !isDomainServing(domain, sync, now)),
+  }
 }
 
 export async function addDomain(siteId: string, userId: string, value: unknown) {
@@ -173,5 +253,7 @@ export async function refreshDomains(now = new Date()): Promise<string[]> {
     orderBy: { domain: "asc" },
     select: { domain: true },
   })
+  await probeVerifiedDomains(now)
+  await recordDomainSync(now)
   return verified.map(({ domain }) => domain)
 }

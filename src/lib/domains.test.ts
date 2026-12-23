@@ -1,25 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Prisma, type Domain } from "@prisma/client"
 import { checkDns, DnsUnavailable } from "./domain-dns"
+import { probeHttps } from "./domain-probe"
 import { addDomain, CLAIM_MS, DomainError, normalizeDomain, refreshDomains, releaseDomain, verifyDomain } from "./domains"
 import { rateLimit } from "./rate-limit"
 
 const db = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   domain: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  domainSync: { findUnique: vi.fn(), upsert: vi.fn() },
 }))
 const transaction = vi.hoisted(() => vi.fn())
-vi.mock("./prisma", () => ({ prisma: { $transaction: transaction, domain: db.domain } }))
+vi.mock("./prisma", () => ({ prisma: { $transaction: transaction, domain: db.domain, domainSync: db.domainSync } }))
 vi.mock("./rate-limit", () => ({ rateLimit: vi.fn() }))
 vi.mock("./domain-dns", async (importOriginal) => ({
   ...await importOriginal<typeof import("./domain-dns")>(), checkDns: vi.fn(),
 }))
+vi.mock("./domain-probe", () => ({ probeHttps: vi.fn() }))
 
 const rows = new Map<string, Domain>()
 function seed(overrides: Partial<Domain> = {}) {
   const row: Domain = {
     id: "domain-1", siteId: "site-1", domain: "example.com", status: "pending_verification", verifiedAt: null,
-    verification: { token: "token-1" }, lastCheckedAt: null, lastError: null, createdAt: new Date(), ...overrides,
+    verification: { token: "token-1" }, lastCheckedAt: null, lastError: null,
+    servingAt: null, servingCheckedAt: null, servingError: null, createdAt: new Date(), ...overrides,
   }
   rows.set(row.id, row)
   return row
@@ -32,7 +36,10 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_APP_DOMAIN", "getpersonalbrand.com")
   vi.stubEnv("CUSTOM_DOMAIN_IP", "192.0.2.10")
   dns(false, false)
+  vi.mocked(probeHttps).mockResolvedValue({ ok: true })
   vi.mocked(rateLimit).mockResolvedValue({ ok: true, remaining: 1 })
+  db.domainSync.upsert.mockResolvedValue({})
+  db.domain.findMany.mockImplementation(async () => [...rows.values()])
   transaction.mockImplementation(async (callback: (tx: typeof db) => Promise<unknown>) => callback(db))
   db.$queryRaw.mockResolvedValue([{ id: "site-1" }])
   db.domain.findUnique.mockImplementation(async ({ where }: { where: { id?: string; domain?: string } }) => {
@@ -122,8 +129,18 @@ describe("adding a domain", () => {
 describe("checking a domain", () => {
   it("connects only when owned and pointed here", async () => {
     seed(); dns(true, true)
-    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({ status: "verified", verifiedAt: expect.any(Date), lastError: null })
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({
+      status: "verified", verifiedAt: expect.any(Date), lastError: null, servingError: null, servingAt: expect.any(Date),
+    })
     expect(checkDns).toHaveBeenCalledWith("example.com", "token-1")
+    expect(probeHttps).toHaveBeenCalledWith("example.com")
+  })
+  it("records an HTTPS probe failure without dropping DNS verification", async () => {
+    seed(); dns(true, true)
+    vi.mocked(probeHttps).mockResolvedValue({ ok: false, error: "Certificate not issued yet — we retry every minute" })
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({
+      status: "verified", servingAt: null, servingError: "Certificate not issued yet — we retry every minute",
+    })
   })
   it("never connects a domain that already points here without proof of ownership", async () => {
     seed(); dns(false, true)
@@ -171,7 +188,12 @@ describe("checking a domain", () => {
 
 it("rechecks due domains and lists the connected ones even if a check fails", async () => {
   seed(); dns(true, true)
-  db.domain.findMany.mockResolvedValueOnce([{ id: "gone" }, { id: "domain-1" }]).mockResolvedValueOnce([{ domain: "example.com" }])
+  db.domain.findMany
+    .mockResolvedValueOnce([{ id: "gone" }, { id: "domain-1" }])
+    .mockResolvedValueOnce([{ domain: "example.com" }])
+    .mockResolvedValueOnce([{ id: "domain-1" }])
   expect(await refreshDomains()).toEqual(["example.com"])
   expect(rows.get("domain-1")?.status).toBe("verified")
+  expect(db.domainSync.upsert).toHaveBeenCalled()
+  expect(probeHttps).toHaveBeenCalledWith("example.com")
 })

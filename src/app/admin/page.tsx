@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 import { listNewestSites, listOpenReports, requireAdmin, searchSites } from "@/lib/admin"
+import { listVerifiedNotServing } from "@/lib/domains"
+import { domainNextStep, domainStatusLine, formatAge } from "@/lib/domain-status"
 import { siteUrl } from "@/lib/site-url"
 import { REASON_LABELS, type ReportReason } from "@/app/report/reasons"
 import { DisableUserButton, ResolveReportButton, SuspendToggle } from "./admin-actions"
@@ -65,16 +67,55 @@ export default async function AdminPage({ searchParams }: PageProps) {
   const { q } = await searchParams
   const query = (Array.isArray(q) ? q[0] : q)?.trim() ?? ""
 
-  const [reports, newest, results] = await Promise.all([
+  const [reports, newest, results, domainHealth] = await Promise.all([
     listOpenReports(),
     listNewestSites(),
     query ? searchSites(query) : Promise.resolve(null),
+    listVerifiedNotServing(),
   ])
 
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
         <h1 className="text-2xl font-bold text-gray-900">Admin</h1>
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-gray-900">
+            Verified domains not serving ({domainHealth.domains.length})
+          </h2>
+          <p className="text-sm text-gray-600">
+            Last route sync {formatAge(domainHealth.sync?.lastSyncAt ?? null)}
+            {domainHealth.sync?.lastRouteWriteAt
+              ? ` · last route write ${formatAge(domainHealth.sync.lastRouteWriteAt)}`
+              : ""}
+            {domainHealth.sync?.lastSyncError ? ` · last sync error: ${domainHealth.sync.lastSyncError}` : ""}
+          </p>
+          {domainHealth.domains.length === 0 ? (
+            <p className="text-sm text-gray-500">Every verified domain is serving over HTTPS.</p>
+          ) : (
+            <ul className="space-y-3">
+              {domainHealth.domains.map((domain) => (
+                <li key={domain.id} data-testid="admin-domain" className="bg-white rounded-lg border border-gray-200 p-4 space-y-1">
+                  <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                    <span className="font-medium text-gray-900 break-all">{domain.domain}</span>
+                    <a
+                      href={siteUrl(domain.site.user.username)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-blue-600 hover:underline"
+                    >
+                      {domain.site.user.username}
+                    </a>
+                    <span className="text-gray-500 break-all">{domain.site.user.email}</span>
+                  </div>
+                  <p className="text-sm text-gray-800">{domainStatusLine(domain, domainHealth.sync)}</p>
+                  <p className="text-sm text-yellow-800">{domainNextStep(domain, domainHealth.sync)}</p>
+                  {domain.lastError && <p className="text-sm text-red-600">Last error: {domain.lastError}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-gray-900">Open reports ({reports.length})</h2>

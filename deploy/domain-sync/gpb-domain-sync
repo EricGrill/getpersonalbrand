@@ -25,7 +25,7 @@ def secret():
 def fetch():
     # The secret goes in on stdin so it never shows in the process list.
     done = subprocess.run(
-        ["curl", "-sS", "--fail", "-m", "45", "--resolve", "getpersonalbrand.com:443:127.0.0.1",
+        ["curl", "-sS", "--fail", "-m", "60", "--resolve", "getpersonalbrand.com:443:127.0.0.1",
          "-H", "@-", "https://getpersonalbrand.com/api/cron/domains"],
         input=f"Authorization: Bearer {secret()}\n", capture_output=True, text=True)
     if done.returncode:
@@ -34,6 +34,15 @@ def fetch():
     if not isinstance(domains, list) or not all(isinstance(d, str) and HOST.fullmatch(d) for d in domains):
         sys.exit("app returned an invalid domain list")
     return sorted(set(domains))
+
+
+def report():
+    done = subprocess.run(
+        ["curl", "-sS", "--fail", "-m", "15", "--resolve", "getpersonalbrand.com:443:127.0.0.1",
+         "-X", "POST", "-H", "@-", "https://getpersonalbrand.com/api/cron/domains"],
+        input=f"Authorization: Bearer {secret()}\n", capture_output=True, text=True)
+    if done.returncode:
+        sys.exit(f"app did not record the route write: {done.stderr.strip()}")
 
 
 def render(domains):
@@ -55,15 +64,16 @@ def render(domains):
 def main():
     text = render(fetch())
     try:
-        if open(OUT).read() == text:
-            return
+        unchanged = open(OUT).read() == text
     except FileNotFoundError:
-        pass
-    # Traefik reads only .yaml/.yml/.toml, so it never sees the half-written file.
-    with open(OUT + ".tmp", "w") as out:
-        out.write(text)
-    os.replace(OUT + ".tmp", OUT)
-    print("routes updated:", text.count("-http\""), "domains")
+        unchanged = False
+    if not unchanged:
+        # Traefik reads only .yaml/.yml/.toml, so it never sees the half-written file.
+        with open(OUT + ".tmp", "w") as out:
+            out.write(text)
+        os.replace(OUT + ".tmp", OUT)
+        print("routes updated:", text.count("-http\""), "domains")
+    report()
 
 
 if __name__ == "__main__":

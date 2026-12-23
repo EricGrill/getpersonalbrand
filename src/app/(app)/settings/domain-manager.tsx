@@ -2,6 +2,12 @@
 
 import { useEffect, useState } from "react"
 import { Plus, Trash2, RefreshCw, CheckCircle, Clock, XCircle } from "lucide-react"
+import {
+  domainNextStep,
+  domainStatusLine,
+  isDomainServing,
+  type DomainSyncHeartbeat,
+} from "@/lib/domain-status"
 
 interface Domain {
   id: string
@@ -10,11 +16,16 @@ interface Domain {
   verifiedAt: Date | string | null
   verification?: unknown
   lastError?: string | null
+  servingAt?: Date | string | null
+  servingCheckedAt?: Date | string | null
+  servingError?: string | null
 }
 
 interface DomainManagerProps {
   siteId: string
   domains: Domain[]
+  lastSyncAt?: Date | string | null
+  lastRouteWriteAt?: Date | string | null
 }
 
 interface DnsRecord {
@@ -41,8 +52,13 @@ const STATUS_CONFIG = {
     color: "text-yellow-600 bg-yellow-100",
   },
   verified: {
+    icon: Clock,
+    label: "Not serving",
+    color: "text-yellow-600 bg-yellow-100",
+  },
+  serving: {
     icon: CheckCircle,
-    label: "Verified",
+    label: "Serving",
     color: "text-green-600 bg-green-100",
   },
   misconfigured: {
@@ -57,8 +73,14 @@ const STATUS_CONFIG = {
   },
 }
 
-export function DomainManager({ siteId, domains: initialDomains }: DomainManagerProps) {
+export function DomainManager({
+  siteId,
+  domains: initialDomains,
+  lastSyncAt = null,
+  lastRouteWriteAt = null,
+}: DomainManagerProps) {
   const [domains, setDomains] = useState<Domain[]>(initialDomains)
+  const sync: DomainSyncHeartbeat = { lastSyncAt, lastRouteWriteAt }
   const [configured, setConfigured] = useState<boolean | null>(null)
   const [configurationError, setConfigurationError] = useState<string | null>(null)
   const [newDomain, setNewDomain] = useState("")
@@ -170,10 +192,15 @@ export function DomainManager({ siteId, domains: initialDomains }: DomainManager
       {domains.length > 0 && (
         <div className="space-y-3 mb-6">
           {domains.map((domain) => {
-            const config = STATUS_CONFIG[domain.status as keyof typeof STATUS_CONFIG] ||
-              STATUS_CONFIG.pending_verification
+            const serving = isDomainServing(domain, sync)
+            const config = serving
+              ? STATUS_CONFIG.serving
+              : STATUS_CONFIG[domain.status as keyof typeof STATUS_CONFIG] ||
+                STATUS_CONFIG.pending_verification
             const StatusIcon = config.icon
             const records = dnsRecords(domain.verification)
+            const statusLine = domainStatusLine(domain, sync)
+            const nextStep = domainNextStep(domain, sync)
 
             return (
               <div key={domain.id} className="rounded-lg border border-gray-200 p-3">
@@ -205,13 +232,19 @@ export function DomainManager({ siteId, domains: initialDomains }: DomainManager
                     </button>
                   </div>
                 </div>
+                {statusLine && <p className="mt-2 text-sm text-gray-800">{statusLine}</p>}
+                {nextStep && domain.status === "verified" && (
+                  <p className="mt-2 text-sm text-yellow-800">{nextStep}</p>
+                )}
                 {domain.lastError && <p className="mt-2 text-sm text-red-600">Last error: {domain.lastError}</p>}
                 {records.length > 0 ? (
                   <div className="mt-3 rounded-lg bg-blue-50 p-3">
                     <p className="mb-2 text-sm text-blue-900">
-                      {domain.status === "verified"
-                        ? "Your domain is connected. The secure certificate can take a few minutes the first time. Keep the A record in place."
-                        : "Add these records where you manage your domain. We check every few minutes, or select Check again."}
+                      {serving
+                        ? "This domain is serving your site over HTTPS. Keep the A record in place."
+                        : domain.status === "verified"
+                          ? "DNS is verified. The route and HTTPS certificate still need to finish. Keep the A record in place."
+                          : "Add these records where you manage your domain. We check every few minutes, or select Check again."}
                     </p>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-sm">

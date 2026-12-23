@@ -4,6 +4,8 @@ import Link from "next/link"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { siteUrl } from "@/lib/site-url"
+import { getDomainSync } from "@/lib/domains"
+import { dashboardDomainSummary } from "@/lib/domain-status"
 import { Edit, BarChart3, ExternalLink, Settings } from "lucide-react"
 
 export default async function DashboardPage() {
@@ -18,6 +20,7 @@ export default async function DashboardPage() {
     include: {
       site: {
         include: {
+          domains: true,
           _count: {
             select: { analyticsEvents: true },
           },
@@ -37,6 +40,7 @@ export default async function DashboardPage() {
 
   const siteAddress = siteUrl(user.username).replace(/^https?:\/\//, "")
   const totalViews = user.site?._count.analyticsEvents || 0
+  const domainSummary = dashboardDomainSummary(user.site.domains, await getDomainSync())
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -89,8 +93,11 @@ export default async function DashboardPage() {
             <div className="text-sm text-gray-500">Content Blocks</div>
           </div>
           <div className="bg-gray-50 rounded-lg p-4">
-            <div className="text-2xl font-bold text-gray-900">0</div>
+            <div className="text-2xl font-bold text-gray-900">{domainSummary.count}</div>
             <div className="text-sm text-gray-500">Custom Domains</div>
+            {domainSummary.count > 0 && (
+              <div className="text-xs text-gray-500 mt-1">{domainSummary.serving} serving over HTTPS</div>
+            )}
           </div>
         </div>
       </div>

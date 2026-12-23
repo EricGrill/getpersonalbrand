@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { prisma } from "./prisma"
 import { addDomain } from "./domains"
 import { checkDns } from "./domain-dns"
+import { probeHttps } from "./domain-probe"
 
 vi.mock("./prisma", async () => {
   const { PrismaClient } = await import("@prisma/client")
@@ -17,6 +18,8 @@ vi.mock("./domain-dns", async (importOriginal) => ({
   ...await importOriginal<typeof import("./domain-dns")>(),
   checkDns: vi.fn(),
 }))
+
+vi.mock("./domain-probe", () => ({ probeHttps: vi.fn() }))
 
 const databaseConfigured = Boolean(process.env.CI && process.env.TEST_DATABASE_URL)
 const runId = randomUUID()
@@ -43,6 +46,7 @@ describe.skipIf(!databaseConfigured)("PostgreSQL domain reservation concurrency"
     vi.stubEnv("CUSTOM_DOMAIN_IP", "192.0.2.1")
     vi.stubEnv("NEXT_PUBLIC_APP_DOMAIN", "getpersonalbrand.com")
     vi.mocked(checkDns).mockResolvedValue({ owned: true, pointed: true })
+    vi.mocked(probeHttps).mockResolvedValue({ ok: false, error: "Certificate not issued yet — we retry every minute" })
   })
 
   afterEach(() => vi.unstubAllEnvs())

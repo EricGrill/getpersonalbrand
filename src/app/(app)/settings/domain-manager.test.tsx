@@ -133,7 +133,8 @@ describe("DomainManager", () => {
     render(<DomainManager siteId="site-1" domains={[{ ...domain, lastError: "Previous DNS error" }]} />)
     await userEvent.click(await screen.findByRole("button", { name: "Check again for example.com" }))
 
-    expect(await screen.findByText("Verified")).toBeTruthy()
+    expect(await screen.findByText("Not serving")).toBeTruthy()
+    expect(screen.getByText(/DNS ✓/)).toBeTruthy()
     expect(screen.getByText("192.0.2.8")).toBeTruthy()
     expect(screen.queryByText("192.0.2.7")).toBeNull()
     expect(screen.queryByText("Last error: Previous DNS error")).toBeNull()
@@ -179,6 +180,45 @@ describe("DomainManager", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ domainId: "domain-1" }),
     })
+  })
+
+  it("shows a serving line only when DNS, route sync and HTTPS all succeed", async () => {
+    const checked = new Date(Date.now() - 2 * 60 * 1000)
+    render(<DomainManager
+      siteId="site-1"
+      lastSyncAt={checked}
+      lastRouteWriteAt={checked}
+      domains={[{
+        ...domain,
+        status: "verified",
+        servingAt: checked,
+        servingCheckedAt: checked,
+        servingError: null,
+      }]}
+    />)
+
+    expect(await screen.findByText("Serving")).toBeTruthy()
+    expect(screen.getByText("DNS ✓ · Route ✓ · HTTPS ✓ (checked 2 min ago)")).toBeTruthy()
+    expect(screen.getByText("This domain is serving your site over HTTPS. Keep the A record in place.")).toBeTruthy()
+    expect(screen.queryByText("Your domain is connected. The secure certificate can take a few minutes the first time. Keep the A record in place.")).toBeNull()
+  })
+
+  it("does not call a verified domain connected when HTTPS has not succeeded", async () => {
+    render(<DomainManager
+      siteId="site-1"
+      lastSyncAt={new Date()}
+      domains={[{
+        ...domain,
+        status: "verified",
+        servingAt: null,
+        servingCheckedAt: new Date(),
+        servingError: "Certificate not issued yet — we retry every minute",
+      }]}
+    />)
+
+    expect(await screen.findByText("Not serving")).toBeTruthy()
+    expect(screen.getByText("Certificate not issued yet — we retry every minute")).toBeTruthy()
+    expect(screen.queryByText("Serving")).toBeNull()
   })
 
   it("leaves the domain alone when removal is cancelled", async () => {

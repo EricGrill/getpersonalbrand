@@ -185,7 +185,7 @@ describe.each([
     expect(resolve(host, "/opengraph-image", "DELETE")).toEqual({ action: "notFound" })
   })
 
-  it.each(["/_next/static/chunks/app.js", "/favicon.ico", "/images/avatar.png", "/robots.txt"])(
+  it.each(["/_next/static/chunks/app.js", "/favicon.ico", "/images/avatar.png", "/robots.txt", "/release.json"])(
     "serves static asset %s",
     (pathname) => {
       expect(resolve(host, pathname)).toEqual({ action: "next" })

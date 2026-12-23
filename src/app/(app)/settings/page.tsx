@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { siteUrl } from "@/lib/site-url"
+import { getDomainSync } from "@/lib/domains"
 import { DomainManager } from "./domain-manager"
 
 export default async function SettingsPage() {
@@ -26,6 +27,8 @@ export default async function SettingsPage() {
   if (!user) {
     redirect("/login")
   }
+
+  const sync = await getDomainSync()
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -79,6 +82,8 @@ export default async function SettingsPage() {
           <DomainManager
             siteId={user.site.id}
             domains={user.site.domains}
+            lastSyncAt={sync?.lastSyncAt ?? null}
+            lastRouteWriteAt={sync?.lastRouteWriteAt ?? null}
           />
         )}
       </section>

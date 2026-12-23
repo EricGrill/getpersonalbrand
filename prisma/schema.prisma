@@ -84,17 +84,28 @@ model Site {
 }
 
 model Domain {
-  id            String    @id @default(cuid())
-  siteId        String
-  domain        String    @unique
-  status        String    @default("pending_verification")
-  verifiedAt    DateTime?
-  verification  Json?
-  lastCheckedAt DateTime?
-  lastError     String?
-  createdAt     DateTime  @default(now())
+  id               String    @id @default(cuid())
+  siteId           String
+  domain           String    @unique
+  status           String    @default("pending_verification")
+  verifiedAt       DateTime?
+  verification     Json?
+  lastCheckedAt    DateTime?
+  lastError        String?
+  servingAt        DateTime?
+  servingCheckedAt DateTime?
+  servingError     String?
+  createdAt        DateTime  @default(now())
 
   site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+}
+
+/// Singleton heartbeat for the custom-domain route sync and HTTPS probes.
+model DomainSync {
+  id               String    @id
+  lastSyncAt       DateTime?
+  lastRouteWriteAt DateTime?
+  lastSyncError    String?
 }
 
 model AnalyticsEvent {

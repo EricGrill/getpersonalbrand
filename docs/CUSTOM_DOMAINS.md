@@ -6,8 +6,12 @@
    automatically for 72 hours. After that another account may claim them.
 3. On the server, `gpb-domain-sync.timer` calls `GET /api/cron/domains` every minute (with `CRON_SECRET`) and
    writes `/data/coolify/proxy/dynamic/gpb-custom-domains.yaml`. Traefik reloads it and gets a Let's Encrypt
-   certificate by itself.
+   certificate by itself. The GET records `lastSyncAt` and probes `https://<domain>/release.json` for each
+   verified domain. After a successful write the script POSTs the same URL so `lastRouteWriteAt` is recorded.
 4. Connected domains are rechecked daily and dropped when they point elsewhere. A failed lookup changes nothing.
+5. Settings shows one line per verified domain: `DNS ✓ · Route ✓ · HTTPS ✓ (checked 2 min ago)`. A domain is
+   green only when DNS is verified, the sync heartbeat is newer than 10 minutes, and the HTTPS probe succeeded
+   in the last 10 minutes. `/admin` lists verified domains that are not serving, plus the age of the last sync.
 
 The TXT record matters: many other sites' domains already point at this server, so an `A` record proves nothing.
 Customer routes have the lowest priority, so they can never take traffic from another site on the server.
@@ -18,6 +22,7 @@ whole server).
 ## Install or update on the server
 
 Copy `deploy/domain-sync/gpb-domain-sync` to `/usr/local/sbin/`, the two units to `/etc/systemd/system/`, set
-`CUSTOM_DOMAIN_IP` in `app.env`, redeploy, then `systemctl enable --now gpb-domain-sync.timer`.
+`CUSTOM_DOMAIN_IP` in `app.env`, redeploy, then `systemctl enable --now gpb-domain-sync.timer`. Recopy the
+script after this HTTPS-status change so route writes are reported back to the app.
 
 If the server's address changes, every customer must change their `A` record. Use a DigitalOcean reserved IP first.

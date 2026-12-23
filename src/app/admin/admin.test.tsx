@@ -79,6 +79,12 @@ vi.mock("@/lib/prisma", () => {
           return rows
         }),
       },
+      domain: {
+        findMany: vi.fn(async () => []),
+      },
+      domainSync: {
+        findUnique: vi.fn(async () => null),
+      },
       abuseReport: {
         create: vi.fn(async ({ data }: { data: Omit<Report, "id" | "createdAt" | "resolvedAt" | "resolution"> }) => {
           const row: Report = { id: `rep-${db.reports.length + 1}`, createdAt: new Date(), resolvedAt: null, resolution: null, ...data }
@@ -194,6 +200,13 @@ describe("an admin", () => {
     expect(html).toContain("Impersonation")
     expect(html).toContain("Pretends to be &lt;b&gt;me&lt;/b&gt;")
     expect(html).toContain('href="https://getpersonalbrand.com/site/alice"')
+  })
+
+  it("lists verified domains that are not serving and the last sync age", async () => {
+    const html = await renderAdmin()
+    expect(html).toContain("Verified domains not serving (0)")
+    expect(html).toContain("Last route sync never")
+    expect(html).toContain("Every verified domain is serving over HTTPS.")
   })
 
   it("lists the newest sites first and searches by username or email", async () => {
