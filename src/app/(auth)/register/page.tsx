@@ -1,27 +1,50 @@
 "use client"
 
-import { use, useState } from "react"
-import { useRouter } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { signIn } from "next-auth/react"
 import { siteUrl } from "@/lib/site-url"
+import { carriedDomain } from "@/lib/name-finder/door-pick"
 import { GoogleSignIn } from "../_components/GoogleSignIn"
 
 const cleanUsername = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, "")
+const PICK_KEY = "gpb-name-finder-pick"
 
-export default function RegisterPage({ searchParams }: { searchParams: Promise<{ username?: string | string[] }> }) {
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gray-50" />}>
+      <RegisterForm />
+    </Suspense>
+  )
+}
+
+function RegisterForm() {
   const router = useRouter()
-  // The name finder links here with the chosen name.
-  const { username } = use(searchParams)
+  const searchParams = useSearchParams()
+  // The name finder links here with the chosen name and, for the fake door, the open .com.
+  const username = searchParams.get("username")
+  const domain = searchParams.get("domain")
+  const pickedUsername = username ? cleanUsername(username).slice(0, 30) : ""
+  const pickedDomain = carriedDomain(pickedUsername, domain)
 
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    username: typeof username === "string" ? cleanUsername(username).slice(0, 30) : "",
+    username: pickedUsername,
     password: "",
   })
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!pickedDomain) return
+    try {
+      sessionStorage.setItem(PICK_KEY, JSON.stringify({ username: pickedUsername, domain: pickedDomain }))
+    } catch {
+      // Private browsing can refuse storage; the query string still carries the pick on this page.
+    }
+  }, [pickedDomain, pickedUsername])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
@@ -87,6 +110,11 @@ export default function RegisterPage({ searchParams }: { searchParams: Promise<{
           <p className="mt-2 text-center text-sm text-gray-600">
             Build your personal brand website in minutes
           </p>
+          {pickedDomain && (
+            <p className="mt-3 text-center text-sm font-medium text-gray-800">
+              You picked {pickedDomain} for your free site. Create an account to continue.
+            </p>
+          )}
         </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>

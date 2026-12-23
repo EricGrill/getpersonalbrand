@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Bookmark, Check, Loader2, X } from "lucide-react"
 import type { FoundName, NameResults } from "@/lib/name-finder"
+import { openComDomain, registerHref, trackDoorEvent } from "@/lib/name-finder/door-pick"
 import type { NameStyle } from "@/lib/name-finder/names"
 
 const STYLES: { value: NameStyle; label: string }[] = [
@@ -36,6 +37,13 @@ export function NameFinder({ signedIn }: { signedIn: boolean }) {
 
   // Saved names live only in this browser, so read them after the first render.
   useEffect(() => setSaved(loadSaved()), [])
+
+  const openComShown = Boolean(
+    results?.names.some((item) => openComDomain(item)) || saved.some((item) => openComDomain(item)),
+  )
+  useEffect(() => {
+    if (openComShown) trackDoorEvent("open_com_shown")
+  }, [openComShown])
 
   async function search(like?: string) {
     setLoading(true)
@@ -173,6 +181,7 @@ function NameRow({ item, saved, signedIn, busy, onSave, onMore }: {
   onSave: () => void
   onMore: () => void
 }) {
+  const openCom = openComDomain(item)
   return (
     <li className="grid gap-4 py-5 sm:grid-cols-[1fr_auto] sm:items-start">
       <div>
@@ -212,9 +221,19 @@ function NameRow({ item, saved, signedIn, busy, onSave, onMore }: {
         >
           More like this
         </button>
+        {!signedIn && openCom && (
+          <Link
+            href={registerHref(item.slug, openCom)}
+            aria-label={`Use ${openCom} for my free site`}
+            className="rounded-full bg-[#173f35] px-3.5 py-2 text-white hover:bg-[#24594b]"
+            onClick={() => trackDoorEvent("use_domain_click", openCom)}
+          >
+            Use {openCom} for my free site
+          </Link>
+        )}
         {!signedIn && (
           <Link
-            href={`/register?username=${encodeURIComponent(item.slug)}`}
+            href={registerHref(item.slug)}
             aria-label={`Start a site as ${item.name}`}
             className="rounded-full bg-[#d8ff8d] px-3.5 py-2 hover:bg-[#c9f570]"
           >

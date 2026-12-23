@@ -189,3 +189,14 @@ model RateLimit {
 
   @@id([key, windowStart])
 }
+
+model NameFinderDoorEvent {
+  id          String   @id @default(cuid())
+  eventType   String
+  visitorHash String
+  domain      String?
+  createdAt   DateTime @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([createdAt])
+}

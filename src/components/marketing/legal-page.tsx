@@ -22,7 +22,7 @@ export function LegalPage({ eyebrow, title, summary, children }: LegalPageProps)
             {summary}
           </p>
           <p className="mt-6 text-xs font-semibold uppercase tracking-[0.12em] text-[#527263]">
-            Last updated November 26, 2026
+            Last updated December 23, 2026
           </p>
         </div>
       </div>

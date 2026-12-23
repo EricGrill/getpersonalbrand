@@ -42,6 +42,9 @@ export default function PrivacyPage() {
         <p>
           The daily visitor identifier is hashed and rotates each day. It is not the visitor&apos;s name or email address. Public GetPersonalBrand sites do not set analytics cookies or other GetPersonalBrand tracking cookies.
         </p>
+        <p>
+          On the free name finder, we also count when a search shows an open .com and when someone chooses &ldquo;Use … for my free site&rdquo;. Those counts use the same kind of daily hashed identifier, store no IP address, and do not use analytics cookies.
+        </p>
       </LegalSection>
 
       <LegalSection title="3. Cookies and authentication">
