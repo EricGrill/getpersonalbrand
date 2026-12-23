@@ -1,27 +1,23 @@
 import { NextResponse } from "next/server"
 import { findNames } from "@/lib/name-finder"
+import { RefusedBrief } from "@/lib/name-finder/ai"
+import { aiAllowance, fromOwnPage, overLimit, withSlot } from "@/lib/name-finder/guard"
 import { nameRequestSchema } from "@/lib/name-finder/names"
-import { clientIp, rateLimit } from "@/lib/rate-limit"
+import { clientIp } from "@/lib/rate-limit"
 import { readJson, requestError } from "@/lib/validation/request"
 
-const HOUR = 60 * 60
-const IP_LIMIT = 20
-// Protects the AI server and the registries when many addresses are used at once.
-const TOTAL_DAILY_LIMIT = 1000
+const fail = (status: number, error: string) => NextResponse.json({ error }, { status })
 
 export async function POST(req: Request) {
   try {
+    if (!fromOwnPage(req)) return fail(403, "Please use the name finder on our website.")
     const request = nameRequestSchema.parse(await readJson(req))
-    const perIp = await rateLimit({ key: `names:ip:${clientIp(req.headers)}`, limit: IP_LIMIT, windowSeconds: HOUR })
-    if (!perIp.ok) {
-      return NextResponse.json({ error: "That is a lot of names. Please try again in an hour." }, { status: 429 })
-    }
-    const total = await rateLimit({ key: "names:all", limit: TOTAL_DAILY_LIMIT, windowSeconds: 24 * HOUR })
-    if (!total.ok) {
-      return NextResponse.json({ error: "The name finder is very busy today. Please try again tomorrow." }, { status: 429 })
-    }
-    return NextResponse.json(await findNames(request))
+    const limited = await overLimit(clientIp(req.headers))
+    if (limited) return fail(429, limited)
+    const results = await withSlot(async () => findNames(request, await aiAllowance()))
+    return results ? NextResponse.json(results) : fail(503, "Lots of people are searching right now. Please try again in a moment.")
   } catch (error) {
+    if (error instanceof RefusedBrief) return fail(422, error.message)
     return requestError(error, "Could not find names. Please try again.")
   }
 }

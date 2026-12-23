@@ -140,7 +140,7 @@ export function NameFinder({ signedIn }: { signedIn: boolean }) {
         <section aria-labelledby="names-results" className="mt-10">
           <h2 id="names-results" className="text-2xl font-extrabold tracking-[-0.035em]">Ideas</h2>
           {results.source === "basic" && results.names.length > 0 && (
-            <p className="mt-2 text-sm text-[#62766d]">Our AI is offline right now, so these are simple word combinations.</p>
+            <p className="mt-2 text-sm text-[#62766d]">Our AI is resting right now, so these are simple word combinations.</p>
           )}
           {results.names.length ? (
             <ul className="mt-4 divide-y divide-[#173f35]/10 border-y border-[#173f35]/10">{results.names.map(row)}</ul>
