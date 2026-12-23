@@ -1,12 +1,19 @@
+import { randomBytes } from "node:crypto"
 import { isIP } from "node:net"
 import { domainToASCII } from "node:url"
 import { Prisma, type Domain } from "@prisma/client"
 import { prisma } from "./prisma"
-import {
-  addProjectDomain, dnsRecords, domainsConfigured, getDomainConfig,
-  getProjectDomain, removeProjectDomain, VercelDomainError, verifyProjectDomain,
-  type DomainConfig, type ProjectDomain,
-} from "./vercel-domains"
+import { checkDns, DnsUnavailable, dnsRecords, domainsConfigured, serverIp, type DnsCheck } from "./domain-dns"
+import { rateLimit } from "./rate-limit"
+
+const HOUR_MS = 60 * 60 * 1000
+/** Unproven claims are checked automatically this long. After it, another site may claim the domain. */
+export const CLAIM_MS = 72 * HOUR_MS
+const PENDING_RECHECK_MS = 2 * 60 * 1000
+const VERIFIED_RECHECK_MS = 24 * HOUR_MS
+const RECHECK_BATCH = 10
+/** Let's Encrypt limits are shared by every site on the server, so cap new certificates. */
+const NEW_DOMAINS_PER_DAY = 40
 
 export class DomainError extends Error {
   constructor(message: string, public readonly status = 400, public readonly domain?: Domain) {
@@ -36,6 +43,8 @@ function requireConfigured() {
   if (!domainsConfigured()) throw new DomainError("Custom domains are not available yet", 503)
 }
 
+const newToken = () => `gpb-verify-${randomBytes(16).toString("hex")}`
+
 // Reserve first so remote failures leave a durable record that can be retried or removed.
 async function reserveDomain(siteId: string, userId: string, domain: string) {
   try {
@@ -44,11 +53,16 @@ async function reserveDomain(siteId: string, userId: string, domain: string) {
         SELECT "id" FROM "Site" WHERE "id" = ${siteId} AND "userId" = ${userId} FOR UPDATE
       `
       if (!sites.length) throw new DomainError("Site not found", 404)
-      if (await tx.domain.findUnique({ where: { domain } })) throw new DomainError("Domain already in use", 409)
+      const claimed = await tx.domain.findUnique({ where: { domain } })
+      if (claimed) {
+        // Nobody can hold a domain they never proved they own.
+        const expired = claimed.siteId !== siteId && !claimed.verifiedAt && claimed.createdAt.getTime() < Date.now() - CLAIM_MS
+        if (!expired) throw new DomainError("Domain already in use", 409)
+        await tx.domain.delete({ where: { id: claimed.id } })
+      }
       if (await tx.domain.count({ where: { siteId } }) >= 2) throw new DomainError("You can connect at most 2 domains per site", 409)
       return tx.domain.create({ data: {
-        siteId, domain, status: "pending_verification",
-        verification: { projectId: process.env.VERCEL_PROJECT_ID!.trim(), teamId: process.env.VERCEL_TEAM_ID!.trim() },
+        siteId, domain, status: "pending_verification", verification: { token: newToken() },
       } })
     })
   } catch (error) {
@@ -59,87 +73,62 @@ async function reserveDomain(siteId: string, userId: string, domain: string) {
   }
 }
 
-// Serialize remote changes to a domain so remove cannot race an in-flight add or verify.
+// Serialize changes to a domain so remove cannot race an in-flight check.
 async function withDomain<T>(domainId: string, userId: string | undefined,
   action: (tx: Prisma.TransactionClient, domain: Domain) => Promise<T>) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Domain" WHERE "id" = ${domainId} FOR UPDATE`
     const domain = await tx.domain.findUnique({ where: { id: domainId }, include: { site: { select: { userId: true } } } })
     if (!domain || (userId !== undefined && domain.site.userId !== userId)) throw new DomainError("Domain not found", 404)
-    const saved = domain.verification
-    if (saved && typeof saved === "object" && !Array.isArray(saved) &&
-        ((typeof saved.projectId === "string" && saved.projectId !== process.env.VERCEL_PROJECT_ID?.trim()) ||
-         (typeof saved.teamId === "string" && saved.teamId !== process.env.VERCEL_TEAM_ID?.trim()))) {
-      throw new DomainError("The domain's Vercel configuration has changed. Restore its original project and team before managing it.", 503)
-    }
     return action(tx, domain)
-  }, { timeout: 40000 })
+  }, { timeout: 20000 })
 }
 
-function verificationData(project: ProjectDomain, config: DomainConfig | null): Prisma.InputJsonValue {
-  // Remove optional undefined properties before persisting provider data as JSON.
-  return JSON.parse(JSON.stringify({
-    projectId: process.env.VERCEL_PROJECT_ID!.trim(), teamId: process.env.VERCEL_TEAM_ID!.trim(),
-    project, config,
-    records: config ? dnsRecords(project, config) : (project.verification ?? [])
-      .filter((challenge) => challenge.type === "TXT")
-      .map((challenge) => ({ type: "TXT", name: challenge.domain, value: challenge.value })),
-  }))
+function savedToken(domain: Domain): string | null {
+  const saved = domain.verification
+  return saved && typeof saved === "object" && !Array.isArray(saved) && typeof saved.token === "string" ? saved.token : null
 }
 
-async function syncDomain(domainId: string, userId: string, adding: boolean) {
+function problem(check: DnsCheck): string {
+  if (!check.owned && !check.pointed) return "We could not find the records yet. DNS changes can take up to an hour."
+  if (!check.owned) return "The TXT record is missing or different. It proves the domain is yours."
+  return `The domain must point only to ${serverIp()}. Remove any other A or AAAA records for it.`
+}
+
+async function syncDomain(domainId: string, userId?: string) {
   requireConfigured()
   const result = await withDomain(domainId, userId, async (tx, domain) => {
-    let project: ProjectDomain | undefined
-    let config: DomainConfig | null = null
-    let verificationError: string | null = null
+    const token = savedToken(domain) ?? newToken()
+    const verification = { token, records: dnsRecords(domain.domain, token) }
+    let check: DnsCheck
     try {
-      if (adding) {
-        project = await addProjectDomain(domain.domain)
-      } else {
-        try {
-          project = await getProjectDomain(domain.domain)
-        } catch (error) {
-          // Recover a failed add or a legacy row that was never registered with Vercel.
-          if (!(error instanceof VercelDomainError && error.status === 404)) throw error
-          project = await addProjectDomain(domain.domain)
-        }
-        if (!project.verified) {
-          try {
-            const checked = await verifyProjectDomain(domain.domain)
-            project = {
-              ...checked,
-              verification: checked.verified ? [] : checked.verification ?? project.verification,
-            }
-          } catch (error) {
-            // Missing or mismatched ownership TXT records are an expected pending state.
-            if (!(error instanceof VercelDomainError && error.status === 400)) throw error
-            verificationError = "Ownership verification is pending. Check the TXT record and try again."
-          }
-        }
-      }
-      config = await getDomainConfig(domain.domain)
-      const verified = project.verified === true && config.misconfigured === false
-      const status = verified ? "verified" : project.verified ? "misconfigured" : "pending_verification"
-      const lastError = verified ? null : verificationError ?? (project.verified
-        ? "DNS is not configured correctly. Update the records below and check again."
-        : "Ownership verification is pending. Add the requested TXT record and check again.")
-      const updated = await tx.domain.update({ where: { id: domain.id }, data: {
-        status, lastError, verifiedAt: verified ? new Date() : null,
-        lastCheckedAt: new Date(), verification: verificationData(project, config),
-      } })
-      return { domain: updated, error: null }
+      check = await checkDns(domain.domain, token)
     } catch (error) {
-      if (!(error instanceof VercelDomainError)) throw error
+      if (!(error instanceof DnsUnavailable)) throw error
+      // Keep the current status: a lookup outage must not take a working site offline.
       const updated = await tx.domain.update({ where: { id: domain.id }, data: {
-        status: "failed", verifiedAt: null, lastCheckedAt: new Date(), lastError: error.message,
-        ...(project ? { verification: verificationData(project, config) } : {}),
+        verification, lastCheckedAt: new Date(), lastError: error.message,
       } })
-      return { domain: updated, error: error.message }
+      return { domain: updated, error: new DomainError(error.message, 502, updated) }
     }
+    // Ownership is proven once. After that the domain only has to keep pointing here.
+    const owned = check.owned || Boolean(domain.verifiedAt)
+    let verified = owned && check.pointed
+    let lastError = verified ? null : problem({ ...check, owned })
+    if (verified && !domain.verifiedAt &&
+        !(await rateLimit({ key: "domains:new", limit: NEW_DOMAINS_PER_DAY, windowSeconds: 86400 })).ok) {
+      verified = false
+      lastError = "Your records are correct, but we have connected the most domains we can today. We will finish this tomorrow."
+    }
+    const updated = await tx.domain.update({ where: { id: domain.id }, data: {
+      status: verified ? "verified" : owned ? "misconfigured" : "pending_verification",
+      lastError, verification, lastCheckedAt: new Date(),
+      verifiedAt: verified ? domain.verifiedAt ?? new Date() : null,
+    } })
+    return { domain: updated, error: null }
   })
-  // Throw outside the transaction so failed-operation details are committed.
-  if (result.error) throw new DomainError(result.error, 502, result.domain)
+  // Throw outside the transaction so the row's new details are committed.
+  if (result.error) throw result.error
   return result.domain
 }
 
@@ -147,26 +136,42 @@ export async function addDomain(siteId: string, userId: string, value: unknown) 
   requireConfigured()
   const domain = normalizeDomain(value)
   const row = await reserveDomain(siteId, userId, domain)
-  return syncDomain(row.id, userId, true)
+  return syncDomain(row.id, userId)
 }
 
 export async function verifyDomain(domainId: string, userId: string) {
-  return syncDomain(domainId, userId, false)
+  return syncDomain(domainId, userId)
 }
 
 // Server-only account deletion callers may omit userId after authorizing the account.
+// The proxy drops the route on its next sync.
 export async function releaseDomain(domainId: string, userId?: string): Promise<void> {
+  await withDomain(domainId, userId, (tx, domain) => tx.domain.delete({ where: { id: domain.id } }))
+}
+
+/** Rechecks domains that are due, then lists the ones the proxy should serve. */
+export async function refreshDomains(now = new Date()): Promise<string[]> {
   requireConfigured()
-  const error = await withDomain(domainId, userId, async (tx, domain) => {
-    try {
-      await removeProjectDomain(domain.domain)
-    } catch (error) {
-      if (!(error instanceof VercelDomainError)) throw error
-      await tx.domain.update({ where: { id: domain.id }, data: { lastError: error.message } })
-      return new DomainError(error.message, 502)
-    }
-    await tx.domain.delete({ where: { id: domain.id } })
-    return null
+  const before = (ms: number) => new Date(now.getTime() - ms)
+  const due = await prisma.domain.findMany({
+    where: { OR: [
+      { status: "verified", OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: before(VERIFIED_RECHECK_MS) } }] },
+      {
+        status: { not: "verified" },
+        createdAt: { gt: before(CLAIM_MS) },
+        OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: before(PENDING_RECHECK_MS) } }],
+      },
+    ] },
+    orderBy: { lastCheckedAt: { sort: "asc", nulls: "first" } },
+    take: RECHECK_BATCH,
+    select: { id: true },
   })
-  if (error) throw error
+  // A removed domain or a failed lookup must not stop the others.
+  await Promise.allSettled(due.map(({ id }) => syncDomain(id)))
+  const verified = await prisma.domain.findMany({
+    where: { status: "verified", verifiedAt: { not: null } },
+    orderBy: { domain: "asc" },
+    select: { domain: true },
+  })
+  return verified.map(({ domain }) => domain)
 }

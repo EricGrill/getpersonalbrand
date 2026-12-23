@@ -1,63 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Prisma, type Domain } from "@prisma/client"
-import { addDomain, DomainError, normalizeDomain, releaseDomain, verifyDomain } from "./domains"
-import {
-  addProjectDomain, domainsConfigured, getDomainConfig, getProjectDomain,
-  removeProjectDomain, VercelDomainError, verifyProjectDomain,
-} from "./vercel-domains"
+import { checkDns, DnsUnavailable } from "./domain-dns"
+import { addDomain, CLAIM_MS, DomainError, normalizeDomain, refreshDomains, releaseDomain, verifyDomain } from "./domains"
+import { rateLimit } from "./rate-limit"
 
 const db = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
-  domain: {
-    findUnique: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(),
-  },
+  domain: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
 }))
 const transaction = vi.hoisted(() => vi.fn())
-
-vi.mock("./prisma", () => ({ prisma: { $transaction: transaction } }))
-vi.mock("./vercel-domains", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./vercel-domains")>(),
-  domainsConfigured: vi.fn(), addProjectDomain: vi.fn(), getDomainConfig: vi.fn(),
-  getProjectDomain: vi.fn(), removeProjectDomain: vi.fn(), verifyProjectDomain: vi.fn(),
+vi.mock("./prisma", () => ({ prisma: { $transaction: transaction, domain: db.domain } }))
+vi.mock("./rate-limit", () => ({ rateLimit: vi.fn() }))
+vi.mock("./domain-dns", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./domain-dns")>(), checkDns: vi.fn(),
 }))
 
-const project = {
-  name: "example.com", apexName: "example.com", projectId: "project-test", verified: false,
-  verification: [{ type: "TXT", domain: "_vercel.example.com", value: "vc-domain-verify=ownership-proof", reason: "pending" }],
-}
-const config = {
-  misconfigured: false,
-  recommendedIPv4: [{ rank: 1, value: ["192.0.2.10"] }],
-  recommendedCNAME: [{ rank: 1, value: "tenant.example.net" }],
-}
 const rows = new Map<string, Domain>()
-
-function domainRow(overrides: Partial<Domain> = {}): Domain {
-  return {
-    id: "domain-1", siteId: "site-1", domain: "example.com", status: "pending_verification",
-    verifiedAt: null, verification: null, lastCheckedAt: null, lastError: null,
-    createdAt: new Date("2026-11-28T00:00:00Z"), ...overrides,
-  }
-}
-
 function seed(overrides: Partial<Domain> = {}) {
-  const row = domainRow(overrides)
+  const row: Domain = {
+    id: "domain-1", siteId: "site-1", domain: "example.com", status: "pending_verification", verifiedAt: null,
+    verification: { token: "token-1" }, lastCheckedAt: null, lastError: null, createdAt: new Date(), ...overrides,
+  }
   rows.set(row.id, row)
   return row
 }
+const dns = (owned: boolean, pointed: boolean) => vi.mocked(checkDns).mockResolvedValue({ owned, pointed })
 
 beforeEach(() => {
   vi.clearAllMocks()
   rows.clear()
   vi.stubEnv("NEXT_PUBLIC_APP_DOMAIN", "getpersonalbrand.com")
-  vi.stubEnv("VERCEL_PROJECT_ID", "project-test")
-  vi.stubEnv("VERCEL_TEAM_ID", "team-test")
-  vi.mocked(domainsConfigured).mockReturnValue(true)
-  vi.mocked(addProjectDomain).mockResolvedValue(project)
-  vi.mocked(getProjectDomain).mockResolvedValue(project)
-  vi.mocked(getDomainConfig).mockResolvedValue(config)
-  vi.mocked(verifyProjectDomain).mockResolvedValue({ ...project, verified: true })
-  vi.mocked(removeProjectDomain).mockResolvedValue(undefined)
+  vi.stubEnv("CUSTOM_DOMAIN_IP", "192.0.2.10")
+  dns(false, false)
+  vi.mocked(rateLimit).mockResolvedValue({ ok: true, remaining: 1 })
   transaction.mockImplementation(async (callback: (tx: typeof db) => Promise<unknown>) => callback(db))
   db.$queryRaw.mockResolvedValue([{ id: "site-1" }])
   db.domain.findUnique.mockImplementation(async ({ where }: { where: { id?: string; domain?: string } }) => {
@@ -66,19 +41,14 @@ beforeEach(() => {
   })
   db.domain.count.mockImplementation(async ({ where }: { where: { siteId: string } }) =>
     [...rows.values()].filter((row) => row.siteId === where.siteId).length)
-  db.domain.create.mockImplementation(async ({ data }: { data: Partial<Domain> }) => seed(data))
+  db.domain.create.mockImplementation(async ({ data }: { data: Partial<Domain> }) => seed({ id: "new", ...data }))
   db.domain.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: Partial<Domain> }) => {
     const row = { ...rows.get(where.id)!, ...data }
     rows.set(where.id, row)
     return row
   })
-  db.domain.delete.mockImplementation(async ({ where }: { where: { id: string } }) => {
-    const row = rows.get(where.id)
-    rows.delete(where.id)
-    return row
-  })
+  db.domain.delete.mockImplementation(async ({ where }: { where: { id: string } }) => { rows.delete(where.id) })
 })
-
 afterEach(() => vi.unstubAllEnvs())
 
 describe("normalizeDomain", () => {
@@ -109,178 +79,99 @@ describe("normalizeDomain", () => {
   })
 })
 
-describe("domain lifecycle", () => {
-  it("reserves and adds a domain, saves ownership instructions, then verifies it", async () => {
+describe("adding a domain", () => {
+  it("returns the two records to set, with a fresh secret token", async () => {
     const added = await addDomain("site-1", "user-1", "EXAMPLE.COM")
+    const { token, records } = added.verification as { token: string; records: unknown }
     expect(added).toMatchObject({ domain: "example.com", status: "pending_verification", verifiedAt: null })
-    expect(added.verification).toMatchObject({
-      project,
-      records: [
-        { type: "A", name: "example.com", value: "192.0.2.10" },
-        { type: "TXT", name: "_vercel.example.com", value: "vc-domain-verify=ownership-proof" },
-      ],
-    })
-    expect(addProjectDomain).toHaveBeenCalledWith("example.com")
-    expect(db.domain.create.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(addProjectDomain).mock.invocationCallOrder[0])
-
-    const verified = await verifyDomain(added.id, "user-1")
-    expect(verified).toMatchObject({ status: "verified", lastError: null })
-    expect(verified.verifiedAt).toBeInstanceOf(Date)
-    expect(verified.lastCheckedAt).toBeInstanceOf(Date)
-    expect(verifyProjectDomain).toHaveBeenCalledWith("example.com")
+    expect(token).toMatch(/^gpb-verify-[0-9a-f]{32}$/)
+    expect(records).toEqual([
+      { type: "A", name: "example.com", value: "192.0.2.10" },
+      { type: "TXT", name: "_getpersonalbrand.example.com", value: token },
+    ])
   })
-
-  it("does not mark an owned but misconfigured domain verified", async () => {
-    seed({ status: "verified", verifiedAt: new Date() })
-    vi.mocked(getProjectDomain).mockResolvedValue({ ...project, verified: true })
-    vi.mocked(getDomainConfig).mockResolvedValue({ ...config, misconfigured: true })
-    const result = await verifyDomain("domain-1", "user-1")
-    expect(result).toMatchObject({ status: "misconfigured", verifiedAt: null })
-    expect(result.lastError).toContain("DNS is not configured correctly")
-    expect(verifyProjectDomain).not.toHaveBeenCalled()
+  it("rejects a domain another site is still setting up or has connected", async () => {
+    seed({ siteId: "site-2" })
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409 })
+    seed({ siteId: "site-2", status: "verified", verifiedAt: new Date(0), createdAt: new Date(0) })
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409 })
   })
-
-  it("keeps a correctly routed domain pending when ownership is still unverified", async () => {
-    seed()
-    vi.mocked(verifyProjectDomain).mockResolvedValue(project)
-    const result = await verifyDomain("domain-1", "user-1")
-    expect(result).toMatchObject({ status: "pending_verification", verifiedAt: null })
-    expect(result.lastError).toContain("Ownership verification is pending")
-  })
-
-  it("retains TXT instructions when an unverified verify response omits challenges", async () => {
-    seed()
-    vi.mocked(verifyProjectDomain).mockResolvedValue({
-      name: project.name, apexName: project.apexName, projectId: project.projectId, verified: false,
-    })
-    const result = await verifyDomain("domain-1", "user-1")
-    expect(result.status).toBe("pending_verification")
-    expect(result.verification).toMatchObject({ records: expect.arrayContaining([
-      { type: "TXT", name: "_vercel.example.com", value: "vc-domain-verify=ownership-proof" },
-    ]) })
-  })
-
-  it("preserves TXT instructions when another account's ownership challenge is unmet", async () => {
-    seed()
-    vi.mocked(verifyProjectDomain).mockRejectedValue(new VercelDomainError(400, "verification_failed"))
-    const result = await verifyDomain("domain-1", "user-1")
-    expect(result).toMatchObject({ status: "pending_verification", verifiedAt: null })
-    expect(result.lastError).toContain("TXT record")
-    expect(result.verification).toMatchObject({ records: expect.arrayContaining([
-      { type: "TXT", name: "_vercel.example.com", value: "vc-domain-verify=ownership-proof" },
-    ]) })
-  })
-
-  it("keeps a failed remote registration as a removable, retryable row", async () => {
-    vi.mocked(addProjectDomain).mockRejectedValueOnce(new VercelDomainError(409, "domain_already_in_use"))
-    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({
-      status: 502, domain: { status: "failed", verifiedAt: null, lastError: expect.stringContaining("ownership") },
-    })
-    expect(rows.get("domain-1")?.status).toBe("failed")
-    expect(db.domain.delete).not.toHaveBeenCalled()
-  })
-
-  it("preserves the ownership challenge if configuration retrieval fails after add", async () => {
-    vi.mocked(getDomainConfig).mockRejectedValueOnce(new VercelDomainError(502, "unavailable"))
-    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({
-      status: 502, domain: { verification: { records: [{ type: "TXT", name: "_vercel.example.com", value: "vc-domain-verify=ownership-proof" }] } },
-    })
-    expect(rows.has("domain-1")).toBe(true)
-  })
-
-  it("clears previous verification after a provider failure instead of showing stale success", async () => {
-    seed({ status: "verified", verifiedAt: new Date() })
-    vi.mocked(getProjectDomain).mockRejectedValueOnce(new VercelDomainError(503, "unavailable"))
-    await expect(verifyDomain("domain-1", "user-1")).rejects.toMatchObject({ status: 502 })
-    expect(rows.get("domain-1")).toMatchObject({ status: "failed", verifiedAt: null, lastError: expect.any(String) })
-  })
-
-  it("recovers a legacy or interrupted registration missing from Vercel", async () => {
-    seed()
-    vi.mocked(getProjectDomain).mockRejectedValueOnce(new VercelDomainError(404, "not_found"))
-    await expect(verifyDomain("domain-1", "user-1")).resolves.toMatchObject({ status: "verified" })
-    expect(addProjectDomain).toHaveBeenCalledWith("example.com")
-  })
-
-  it("rejects a domain held by another site before calling Vercel", async () => {
-    seed({ siteId: "other-site" })
-    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
-    expect(addProjectDomain).not.toHaveBeenCalled()
-    expect(db.domain.create).not.toHaveBeenCalled()
-  })
-
-  it("rejects a third domain including pending and failed reservations", async () => {
-    seed({ id: "domain-1", domain: "first.example", status: "failed" })
-    seed({ id: "domain-2", domain: "second.example" })
-    await expect(addDomain("site-1", "user-1", "third.example")).rejects.toMatchObject({ status: 409, message: expect.stringContaining("at most 2") })
-    expect(addProjectDomain).not.toHaveBeenCalled()
-    expect(db.domain.create).not.toHaveBeenCalled()
-  })
-
-  it("maps a competing site's unique-constraint reservation to a conflict", async () => {
-    db.domain.create.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("duplicate", { code: "P2002", clientVersion: "5.22.0" }))
-    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409, message: "Domain already in use" })
-    expect(addProjectDomain).not.toHaveBeenCalled()
-  })
-
-  it("rejects adding to a site the user does not own", async () => {
-    db.$queryRaw.mockResolvedValueOnce([])
-    await expect(addDomain("other-site", "user-1", "example.com")).rejects.toMatchObject({ status: 404 })
-    expect(addProjectDomain).not.toHaveBeenCalled()
-    expect(db.domain.create).not.toHaveBeenCalled()
-  })
-
-  it.each([verifyDomain, releaseDomain])("rejects access to another user's domain", async (operation) => {
-    seed()
-    await expect(operation("domain-1", "other-user")).rejects.toMatchObject({ status: 404 })
-    expect(getProjectDomain).not.toHaveBeenCalled()
-    expect(removeProjectDomain).not.toHaveBeenCalled()
-    expect(db.domain.update).not.toHaveBeenCalled()
-    expect(db.domain.delete).not.toHaveBeenCalled()
-  })
-
-  it("does not mutate anything when domains are not configured", async () => {
-    vi.mocked(domainsConfigured).mockReturnValue(false)
-    for (const operation of [
-      () => addDomain("site-1", "user-1", "example.com"),
-      () => verifyDomain("domain-1", "user-1"),
-      () => releaseDomain("domain-1", "user-1"),
-    ]) {
-      await expect(operation()).rejects.toMatchObject({ status: 503, message: "Custom domains are not available yet" })
-    }
-    expect(transaction).not.toHaveBeenCalled()
-    expect(addProjectDomain).not.toHaveBeenCalled()
-    expect(removeProjectDomain).not.toHaveBeenCalled()
-  })
-
-  it("removes the remote assignment before deleting its local row", async () => {
-    seed()
-    await expect(releaseDomain("domain-1", "user-1")).resolves.toBeUndefined()
-    expect(removeProjectDomain).toHaveBeenCalledWith("example.com")
-    expect(db.domain.delete.mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(removeProjectDomain).mock.invocationCallOrder[0])
+  it("releases a claim nobody proved in time", async () => {
+    seed({ siteId: "site-2", createdAt: new Date(Date.now() - CLAIM_MS - 1000) })
+    expect(await addDomain("site-1", "user-1", "example.com")).toMatchObject({ id: "new", siteId: "site-1" })
     expect(rows.has("domain-1")).toBe(false)
   })
-
-  it("retains the row and records the error when remote removal fails", async () => {
-    seed()
-    vi.mocked(removeProjectDomain).mockRejectedValueOnce(new VercelDomainError(403, "forbidden"))
-    await expect(releaseDomain("domain-1", "user-1")).rejects.toMatchObject({ status: 502 })
-    expect(db.domain.delete).not.toHaveBeenCalled()
-    expect(rows.get("domain-1")?.lastError).toContain("Vercel")
+  it("rejects a third domain", async () => {
+    seed(); seed({ id: "domain-2", domain: "two.example" })
+    await expect(addDomain("site-1", "user-1", "three.example")).rejects.toThrow("at most 2")
   })
+  it("maps a simultaneous claim to a conflict", async () => {
+    transaction.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "test" }))
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 409 })
+  })
+  it("rejects a site the user does not own", async () => {
+    db.$queryRaw.mockResolvedValueOnce([])
+    await expect(addDomain("site-1", "user-2", "example.com")).rejects.toMatchObject({ status: 404 })
+  })
+  it("is off without a server address", async () => {
+    vi.stubEnv("CUSTOM_DOMAIN_IP", "")
+    await expect(addDomain("site-1", "user-1", "example.com")).rejects.toMatchObject({ status: 503 })
+  })
+})
 
-  it("supports trusted account cleanup by domain ID", async () => {
+describe("checking a domain", () => {
+  it("connects only when owned and pointed here", async () => {
+    seed(); dns(true, true)
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({ status: "verified", verifiedAt: expect.any(Date), lastError: null })
+    expect(checkDns).toHaveBeenCalledWith("example.com", "token-1")
+  })
+  it("never connects a domain that already points here without proof of ownership", async () => {
+    seed(); dns(false, true)
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({
+      status: "pending_verification", verifiedAt: null, lastError: expect.stringContaining("TXT record"),
+    })
+  })
+  it("explains a wrong address", async () => {
+    seed(); dns(true, false)
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({ status: "misconfigured", lastError: expect.stringContaining("192.0.2.10") })
+  })
+  it("keeps a connected domain when the TXT record is removed later", async () => {
+    const since = new Date(1000)
+    seed({ status: "verified", verifiedAt: since }); dns(false, true)
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({ status: "verified", verifiedAt: since })
+    expect(rateLimit).not.toHaveBeenCalled()
+  })
+  it("disconnects a domain that moved away and asks for proof again", async () => {
+    seed({ status: "verified", verifiedAt: new Date() }); dns(false, false)
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({ status: "misconfigured", verifiedAt: null })
+    dns(false, true)
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({ status: "pending_verification" })
+  })
+  it("keeps a working domain online when DNS lookups fail", async () => {
+    seed({ status: "verified", verifiedAt: new Date() })
+    vi.mocked(checkDns).mockRejectedValue(new DnsUnavailable("no answer"))
+    await expect(verifyDomain("domain-1", "user-1")).rejects.toMatchObject({ status: 502, domain: { status: "verified" } })
+  })
+  it("waits when the daily certificate allowance is spent", async () => {
+    seed(); dns(true, true)
+    vi.mocked(rateLimit).mockResolvedValue({ ok: false, remaining: 0 })
+    expect(await verifyDomain("domain-1", "user-1")).toMatchObject({ verifiedAt: null, lastError: expect.stringContaining("tomorrow") })
+  })
+  it.each([verifyDomain, releaseDomain])("rejects another user's domain", async (operation) => {
     seed()
-    await expect(releaseDomain("domain-1")).resolves.toBeUndefined()
+    await expect(operation("domain-1", "user-2")).rejects.toMatchObject({ status: 404 })
+    expect(rows.size).toBe(1)
+  })
+  it("removes a domain", async () => {
+    seed()
+    await releaseDomain("domain-1", "user-1")
     expect(rows.size).toBe(0)
   })
+})
 
-  it.each(["projectId", "teamId"])("retains registrations when the configured %s changes", async (key) => {
-    seed({ verification: { projectId: "project-test", teamId: "team-test", [key]: "original-value" } })
-    await expect(releaseDomain("domain-1", "user-1")).rejects.toMatchObject({ status: 503 })
-    await expect(verifyDomain("domain-1", "user-1")).rejects.toMatchObject({ status: 503 })
-    expect(removeProjectDomain).not.toHaveBeenCalled()
-    expect(getProjectDomain).not.toHaveBeenCalled()
-    expect(db.domain.delete).not.toHaveBeenCalled()
-  })
+it("rechecks due domains and lists the connected ones even if a check fails", async () => {
+  seed(); dns(true, true)
+  db.domain.findMany.mockResolvedValueOnce([{ id: "gone" }, { id: "domain-1" }]).mockResolvedValueOnce([{ domain: "example.com" }])
+  expect(await refreshDomains()).toEqual(["example.com"])
+  expect(rows.get("domain-1")?.status).toBe("verified")
 })

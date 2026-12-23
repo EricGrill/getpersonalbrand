@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getServerSession } from "next-auth"
 import { addDomain, DomainError, releaseDomain, verifyDomain } from "@/lib/domains"
-import { domainsConfigured } from "@/lib/vercel-domains"
+import { domainsConfigured } from "@/lib/domain-dns"
 import { rateLimit } from "@/lib/rate-limit"
 import { POST as add } from "./add/route"
 import { POST as verify } from "./verify/route"
@@ -11,7 +11,7 @@ import { GET as config } from "./config/route"
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn() }))
-vi.mock("@/lib/vercel-domains", () => ({ domainsConfigured: vi.fn() }))
+vi.mock("@/lib/domain-dns", () => ({ domainsConfigured: vi.fn() }))
 vi.mock("@/lib/domains", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/domains")>()
   return { ...actual, addDomain: vi.fn(), verifyDomain: vi.fn(), releaseDomain: vi.fn() }
@@ -47,7 +47,7 @@ describe.each(operations)("$name route", ({ route, body }) => {
     expect(releaseDomain).not.toHaveBeenCalled()
   })
 
-  it("never fakes success when Vercel is not configured", async () => {
+  it("never fakes success when domains are not configured", async () => {
     vi.mocked(domainsConfigured).mockReturnValue(false)
     const response = await route(request(body))
     expect(response.status).toBe(503)
@@ -99,7 +99,7 @@ it("returns updated records and status on check again", async () => {
   expect(rateLimit).toHaveBeenCalledWith({ key: "domains:verify:user-1", limit: 30, windowSeconds: 3600 })
 })
 
-it.each(operations.slice(0, 2))("rate limits $name before calling Vercel", async ({ route, body }) => {
+it.each(operations.slice(0, 2))("rate limits $name before looking anything up", async ({ route, body }) => {
   vi.mocked(rateLimit).mockResolvedValue({ ok: false, remaining: 0 })
   expect((await route(request(body))).status).toBe(429)
   expect(addDomain).not.toHaveBeenCalled()
@@ -113,7 +113,7 @@ it("fails closed when rate limiting is unavailable", async () => {
 })
 
 it("returns a retained failed registration for retry and removal", async () => {
-  const failed = { ...row, status: "failed", lastError: "Vercel is unavailable" }
+  const failed = { ...row, status: "failed", lastError: "Lookup failed" }
   vi.mocked(addDomain).mockRejectedValue(new DomainError(failed.lastError, 502, failed as never))
   const response = await add(request({ siteId: "site-1", domain: "example.com" }))
   expect(response.status).toBe(502)
