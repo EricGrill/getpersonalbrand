@@ -1,6 +1,10 @@
 import { z } from "zod"
+import { blogPosts } from "@/lib/blog"
 
-export const MARKETING_PATHS = ["/", "/names", "/privacy", "/terms", "/acceptable-use", "/register"] as const
+export const MARKETING_PATHS = [
+  "/", "/names", "/privacy", "/terms", "/acceptable-use", "/register", "/blog",
+  ...blogPosts.map((post) => `/blog/${post.slug}` as const),
+] as const
 export const MARKETING_EVENT_TYPES = ["page_view", "builder_start", "signup"] as const
 
 export const marketingTrackRequestSchema = z.object({

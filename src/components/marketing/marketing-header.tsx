@@ -16,19 +16,25 @@ export async function MarketingHeader() {
 
   return (
     <header className="border-b border-[#173f35]/10 bg-[#f7f8f2]/95">
-      <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto flex min-h-[76px] max-w-7xl flex-wrap items-center justify-between gap-2 py-3 px-5 sm:px-8 lg:px-10">
         <Link href="/" className="flex items-center gap-3" aria-label="GetPersonalBrand home">
           <BrandMark />
-          <span className="hidden text-[15px] font-extrabold tracking-[-0.03em] text-[#173f35] min-[420px]:inline">
+          <span className="hidden text-[15px] font-extrabold tracking-[-0.03em] text-[#173f35] sm:inline">
             GetPersonalBrand
           </span>
         </Link>
-        <nav className="flex items-center gap-1 sm:gap-5" aria-label="Main navigation">
+        <nav className="flex flex-wrap items-center justify-end gap-1 sm:gap-5" aria-label="Main navigation">
           <Link
             href="/names"
             className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
           >
             Find a name
+          </Link>
+          <Link
+            href="/blog"
+            className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
+          >
+            Blog
           </Link>
           {session ? (
             <Link

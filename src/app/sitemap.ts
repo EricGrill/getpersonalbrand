@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next"
+import { blogPosts } from "@/lib/blog"
 import { unstable_cache } from "next/cache"
 import { prisma } from "@/lib/prisma"
 import {
@@ -34,7 +35,7 @@ const getSitemapSites = unstable_cache(
 )
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const marketingPages = ["", "/names", "/privacy", "/terms", "/acceptable-use"].map((path) => ({
+  const marketingPages = ["", "/names", "/blog", "/privacy", "/terms", "/acceptable-use"].map((path) => ({
     url: appUrl(path),
     changeFrequency: "weekly" as const,
     priority: path === "" ? 1 : path === "/names" ? 0.8 : 0.3,
@@ -43,6 +44,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...marketingPages,
+    ...blogPosts.map((post) => ({
+      url: appUrl(`/blog/${post.slug}`),
+      lastModified: new Date(`${post.date}T00:00:00Z`),
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
     ...sites.map((site) => ({
       url: siteUrl(site.user.username),
       lastModified: site.publishedAt ?? site.updatedAt,
