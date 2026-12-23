@@ -115,6 +115,21 @@ model AnalyticsEvent {
   @@index([siteId, eventType, timestamp])
 }
 
+model MarketingAnalyticsEvent {
+  id          String   @id @default(cuid())
+  path        String
+  eventType   String
+  referrer    String?
+  country     String?
+  deviceType  String?
+  visitorHash String?
+  timestamp   DateTime @default(now())
+
+  @@index([timestamp])
+  @@index([eventType, timestamp])
+  @@index([path, timestamp])
+}
+
 model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String

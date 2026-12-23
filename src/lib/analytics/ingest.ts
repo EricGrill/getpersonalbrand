@@ -108,7 +108,7 @@ export function contentLinks(publishedContent: unknown): Map<string, { label: st
   return links
 }
 
-async function readJsonBody(req: Request): Promise<{ ok: true; body: unknown } | { ok: false; status: 400 | 413 }> {
+export async function readJsonBody(req: Request): Promise<{ ok: true; body: unknown } | { ok: false; status: 400 | 413 }> {
   const declared = Number(req.headers.get("content-length") ?? "0")
   if (Number.isFinite(declared) && declared > TRACK_MAX_BODY_BYTES) return { ok: false, status: 413 }
   let text: string
