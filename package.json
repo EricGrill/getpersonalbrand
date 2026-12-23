@@ -21,6 +21,7 @@
     "aws4fetch": "^1.0.20",
     "bcryptjs": "^3.0.3",
     "lucide-react": "^0.563.0",
+    "mmdb-lib": "3.0.5",
     "next": "16.1.6",
     "next-auth": "^4.24.13",
     "prisma": "^5.22.0",
