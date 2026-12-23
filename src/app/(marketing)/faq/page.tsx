@@ -21,7 +21,12 @@ const questions = [
   {
     id: "plans",
     question: "Will it stay free? Is a paid plan coming?",
-    answer: "There’s no paid plan today. We haven’t made a commitment about future pricing.",
+    answer: (
+      <>
+        There’s no paid plan today. Our <Link href="/terms">terms</Link> say the core service
+        is currently free. They don’t guarantee future pricing.
+      </>
+    ),
   },
   {
     id: "domains",
@@ -64,8 +69,8 @@ const questions = [
     question: "Can I export my site or delete my site and account?",
     answer: (
       <>
-        There’s currently no self-service export or deletion option. To take your site offline
-        and keep your draft, choose Unpublish in the editor. Your account stays active.
+        You can’t currently export your site or delete your account in Settings. To take your
+        site offline, choose Unpublish in the editor. You keep your draft and your account.
         Our <Link href="/privacy">privacy policy</Link> explains requests to export or delete personal data.
       </>
     ),
