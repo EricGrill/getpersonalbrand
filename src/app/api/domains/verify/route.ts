@@ -4,7 +4,7 @@ import { z } from "zod"
 import { authOptions } from "@/lib/auth"
 import { DomainError, verifyDomain } from "@/lib/domains"
 import { rateLimit } from "@/lib/rate-limit"
-import { domainsConfigured } from "@/lib/vercel-domains"
+import { domainsConfigured } from "@/lib/domain-dns"
 
 const bodySchema = z.object({ domainId: z.string().min(1) })
 

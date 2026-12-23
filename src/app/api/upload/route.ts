@@ -5,6 +5,7 @@ import { rateLimit } from "@/lib/rate-limit"
 import {
   deleteUserUpload,
   listUserUploads,
+  MAX_UPLOAD_BYTES,
   UploadError,
   uploadsConfigured,
   uploadUserImage,
@@ -100,6 +101,15 @@ export async function POST(req: Request) {
           code: "RATE_LIMITED",
         },
         { status: 429 },
+      )
+    }
+
+    // Refuse before reading the body into memory. Browsers always declare the length.
+    const declared = Number(req.headers.get("content-length") ?? 0)
+    if (declared > MAX_UPLOAD_BYTES + 64 * 1024 || req.headers.has("transfer-encoding")) {
+      return NextResponse.json(
+        { error: "Image is too large. Maximum file size is 4 MB.", code: "TOO_LARGE" },
+        { status: 413 },
       )
     }
 

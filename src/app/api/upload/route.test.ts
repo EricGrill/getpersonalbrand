@@ -1,15 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { del, put } from "@vercel/blob"
+import { deleteFile, putFile } from "@/lib/file-store"
 import { getServerSession } from "next-auth"
 import { prisma } from "@/lib/prisma"
 import { rateLimit } from "@/lib/rate-limit"
 import { MAX_UPLOAD_BYTES, MAX_USER_UPLOAD_COUNT } from "@/lib/uploads"
 import { DELETE, GET, POST } from "./route"
 
-vi.mock("@vercel/blob", () => ({
-  put: vi.fn(),
-  del: vi.fn(),
+vi.mock("@/lib/file-store", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/file-store")>(),
+  putFile: vi.fn(),
+  deleteFile: vi.fn(),
 }))
+// Image processing has its own tests, with real pictures.
+vi.mock("@/lib/clean-image", () => ({ cleanImage: vi.fn(async (bytes: Uint8Array) => Buffer.from(bytes)) }))
 
 vi.mock("next-auth", () => ({
   getServerSession: vi.fn(),
@@ -29,11 +32,12 @@ vi.mock("@/lib/prisma", () => ({
       delete: vi.fn(),
       deleteMany: vi.fn(),
     },
+    site: { findUnique: vi.fn() },
   },
 }))
 
-const putMock = vi.mocked(put)
-const delMock = vi.mocked(del)
+const putMock = vi.mocked(putFile)
+const delMock = vi.mocked(deleteFile)
 const getServerSessionMock = vi.mocked(getServerSession)
 const rateLimitMock = vi.mocked(rateLimit)
 const aggregateMock = vi.mocked(prisma.upload.aggregate)
@@ -59,7 +63,7 @@ function buildUploadRequest(file: File): Request {
 }
 
 beforeEach(() => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test_token")
+  for (const name of ["BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"]) vi.stubEnv(`FILES_S3_${name}`, "getpersonalbrand")
   putMock.mockReset()
   delMock.mockReset()
   getServerSessionMock.mockReset()
@@ -67,7 +71,7 @@ beforeEach(() => {
   aggregateMock.mockReset()
   createMock.mockReset()
   findUniqueMock.mockReset()
-  findManyMock.mockReset()
+  findManyMock.mockReset().mockResolvedValue([])
   deleteMock.mockReset()
 
   getServerSessionMock.mockResolvedValue({
@@ -96,14 +100,7 @@ afterEach(() => {
 
 describe("/api/upload route", () => {
   it("uploads a valid image, stores an Upload row, and returns its URL (happy path)", async () => {
-    putMock.mockImplementation(async (pathname) => ({
-      url: `https://store.public.blob.vercel-storage.com/${pathname}`,
-      downloadUrl: `https://store.public.blob.vercel-storage.com/${pathname}?download=1`,
-      pathname,
-      contentType: "image/png",
-      contentDisposition: "inline",
-      etag: "etag-1",
-    }))
+    putMock.mockImplementation(async (pathname) => `https://files.chainbytes.com/getpersonalbrand/${pathname}`)
 
     createMock.mockImplementation((({ data }) =>
       Promise.resolve({
@@ -122,7 +119,7 @@ describe("/api/upload route", () => {
 
     expect(response.status).toBe(200)
     expect(body.url).toMatch(
-      /^https:\/\/store\.public\.blob\.vercel-storage\.com\/u\/user-1\/[0-9a-f-]{36}\.png$/,
+      /^https:\/\/files\.chainbytes\.com\/getpersonalbrand\/u\/user-1\/[0-9a-f-]{36}\.png$/,
     )
     expect(body.contentType).toBe("image/png")
     expect(body.size).toBe(PNG_BYTES.byteLength)
@@ -170,6 +167,14 @@ describe("/api/upload route", () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
+  it("refuses an oversized body before reading it", async () => {
+    const request = new Request("http://localhost/api/upload", {
+      method: "POST", body: "x", headers: { "content-length": String(50 * 1024 * 1024) },
+    })
+    expect((await POST(request)).status).toBe(413)
+    expect(request.bodyUsed).toBe(false)
+  })
+
   it("rejects uploads when user is over quota and stores nothing", async () => {
     aggregateMock.mockResolvedValue({
       _count: { _all: MAX_USER_UPLOAD_COUNT },
@@ -203,7 +208,7 @@ describe("/api/upload route", () => {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          url: "https://store.public.blob.vercel-storage.com/u/user-1/a.png",
+          url: "https://files.chainbytes.com/getpersonalbrand/u/user-1/a.png",
         }),
       }),
     )
@@ -216,7 +221,7 @@ describe("/api/upload route", () => {
     findUniqueMock.mockResolvedValueOnce({
       id: "upload-2",
       userId: "user-2",
-      url: "https://store.public.blob.vercel-storage.com/u/user-2/photo.png",
+      url: "https://files.chainbytes.com/getpersonalbrand/u/user-2/photo.png",
       pathname: "u/user-2/photo.png",
       size: 120,
       contentType: "image/png",
@@ -228,7 +233,7 @@ describe("/api/upload route", () => {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          url: "https://store.public.blob.vercel-storage.com/u/user-2/photo.png",
+          url: "https://files.chainbytes.com/getpersonalbrand/u/user-2/photo.png",
         }),
       }),
     )
@@ -240,7 +245,7 @@ describe("/api/upload route", () => {
     findUniqueMock.mockResolvedValueOnce({
       id: "upload-1",
       userId: "user-1",
-      url: "https://store.public.blob.vercel-storage.com/u/user-1/photo.png",
+      url: "https://files.chainbytes.com/getpersonalbrand/u/user-1/photo.png",
       pathname: "u/user-1/photo.png",
       size: 120,
       contentType: "image/png",
@@ -254,14 +259,14 @@ describe("/api/upload route", () => {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          url: "https://store.public.blob.vercel-storage.com/u/user-1/photo.png",
+          url: "https://files.chainbytes.com/getpersonalbrand/u/user-1/photo.png",
         }),
       }),
     )
 
     expect(allowedResponse.status).toBe(200)
     expect(delMock).toHaveBeenCalledWith(
-      "https://store.public.blob.vercel-storage.com/u/user-1/photo.png",
+      "https://files.chainbytes.com/getpersonalbrand/u/user-1/photo.png",
     )
     expect(deleteMock).toHaveBeenCalledWith({ where: { id: "upload-1" } })
   })

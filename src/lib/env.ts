@@ -16,10 +16,10 @@ export const envSchema = z.object({
   NEXT_PUBLIC_SITE_URL_MODE: z.enum(["path", "subdomain"]).default("path"),
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
-  VERCEL_TOKEN: optionalString,
-  VERCEL_PROJECT_ID: optionalString,
-  VERCEL_TEAM_ID: optionalString,
-  BLOB_READ_WRITE_TOKEN: optionalString,
+  CUSTOM_DOMAIN_IP: optionalString,
+  FILES_S3_BUCKET: optionalString,
+  FILES_S3_ACCESS_KEY_ID: optionalString,
+  FILES_S3_SECRET_ACCESS_KEY: optionalString,
   RESEND_API_KEY: optionalString,
   EMAIL_FROM: optionalString,
   ADMIN_EMAILS: z.string().optional().transform((value) =>
@@ -27,6 +27,9 @@ export const envSchema = z.object({
   ),
   CRON_SECRET: optionalString,
   ANALYTICS_SALT: optionalString,
+  NAME_AI_URL: optionalString,
+  NAME_AI_KEY: optionalString,
+  NAME_AI_MODEL: optionalString,
 })
 
 export type Env = z.infer<typeof envSchema>
