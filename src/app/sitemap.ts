@@ -43,6 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...marketingPages,
+    { url: appUrl("/features"), changeFrequency: "weekly", priority: 0.8 },
     ...sites.map((site) => ({
       url: siteUrl(site.user.username),
       lastModified: site.publishedAt ?? site.updatedAt,

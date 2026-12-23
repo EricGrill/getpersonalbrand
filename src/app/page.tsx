@@ -217,6 +217,9 @@ export default function HomePage() {
                   </div>
                 ))}
               </div>
+              <Link href="/features" className="mt-8 inline-flex items-center gap-2 font-bold text-[#d8ff8d] hover:underline">
+                See how it works <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </div>
             <div className="rounded-[26px] bg-[#eef1e9] p-3 text-[#173f35] shadow-2xl sm:p-5">
               <div className="mb-3 flex items-center justify-between px-1">

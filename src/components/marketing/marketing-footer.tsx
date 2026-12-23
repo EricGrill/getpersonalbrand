@@ -4,6 +4,7 @@ import { BrandMark } from "./marketing-header"
 const links = [
   { href: "/", label: "Home" },
   { href: "/names", label: "Name finder" },
+  { href: "/features", label: "How it works" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/acceptable-use", label: "Acceptable use" },
