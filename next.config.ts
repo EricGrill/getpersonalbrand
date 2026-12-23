@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Self-contained server for the Docker image (deploy/app.Dockerfile).
   output: "standalone",
+  outputFileTracingIncludes: { "/api/analytics/consent": ["./data/dbip/dbip-country-lite.mmdb.gz"] },
   async headers() {
     return [
       {

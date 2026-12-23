@@ -13,7 +13,7 @@ export default function PrivacyPage() {
       eyebrow="Your data"
       title="Privacy Policy"
       summary="This policy explains what GetPersonalBrand collects from account holders and visitors, why we use it, and how we approach privacy on public sites."
-      lastUpdated="December 22, 2026"
+      lastUpdated="December 23, 2026"
     >
       <LegalSection title="1. Information you provide">
         <p>When you create and use an account, we store the information needed to provide the service:</p>
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
           <li>The event type, time, site, and, for link clicks, the relevant link.</li>
         </ul>
         <p>
-          The daily visitor identifier is hashed and rotates each day. It is not the visitor&apos;s name or email address. Public GetPersonalBrand sites do not set analytics cookies or other GetPersonalBrand tracking cookies.
+          The daily visitor identifier is hashed and rotates each day. It is not the visitor&apos;s name or email address. Customers’ published sites do not set analytics cookies or other GetPersonalBrand tracking cookies.
         </p>
         <p>
           The GetPersonalBrand marketing site also uses our first-party, cookieless analytics. We count page views, builder-start clicks, and signups to understand which pages and referring sites bring visitors and conversions. Marketing analytics records the page path and the same limited visitor fields listed above. We do not store visitor IP addresses.
@@ -50,7 +50,16 @@ export default function PrivacyPage() {
 
       <LegalSection title="3. Cookies and authentication">
         <p>
-          Public sites and marketing analytics do not use GetPersonalBrand analytics cookies. The signed-in application does use necessary authentication and security cookies to keep your session active, protect your account, and remember your signed-in state. These account cookies are separate from visitor analytics.
+          Our first-party analytics are cookieless. We also use Google Analytics 4 on our marketing pages and parts of the app to count page views. We never load it on customers’ published sites. Google Analytics uses cookies to distinguish visits. Google receives browser and device information and the page path. We exclude searches, URL parameters, fragments, referring addresses, form contents and account details.
+        </p>
+        <p>
+          We check your approximate country locally using your IP address and <a href="https://db-ip.com/" className="font-semibold underline">IP geolocation by DB-IP</a>. We ask before loading Google Analytics if you are in the EU or UK or we cannot determine your country. Elsewhere it may load by default.
+        </p>
+        <p>
+          Choose Accept or Decline when prompted, or use Analytics settings on this page to change your choice. We remember your choice in this browser’s local storage when available. Declining stops Google Analytics and clears its cookies. Our cookieless counts continue either way.
+        </p>
+        <p>
+          The signed-in application does use necessary authentication and security cookies to keep your session active, protect your account, and remember your signed-in state. These account cookies are separate from visitor analytics.
         </p>
       </LegalSection>
 
