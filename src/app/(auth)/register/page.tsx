@@ -6,6 +6,7 @@ import Link from "next/link"
 import { signIn } from "next-auth/react"
 import { siteUrl } from "@/lib/site-url"
 import { GoogleSignIn } from "../_components/GoogleSignIn"
+import { trackMarketingEvent } from "@/components/analytics/marketing-analytics"
 
 const cleanUsername = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, "")
 
@@ -54,6 +55,8 @@ export default function RegisterPage({ searchParams }: { searchParams: Promise<{
         setError(data.error || "Registration failed")
         return
       }
+
+      void trackMarketingEvent("signup", "/register")
 
       // Sign in the user after successful registration
       const signInResult = await signIn("credentials", {

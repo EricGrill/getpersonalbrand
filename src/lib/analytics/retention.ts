@@ -24,9 +24,10 @@ export function cronAuthorized(authorization: string | null, secret: string | un
 }
 
 export async function pruneAnalytics(now: Date = new Date()) {
-  const [events, rateLimits] = await Promise.all([
+  const [events, marketingEvents, rateLimits] = await Promise.all([
     prisma.analyticsEvent.deleteMany({ where: { timestamp: { lt: analyticsCutoff(now) } } }),
+    prisma.marketingAnalyticsEvent.deleteMany({ where: { timestamp: { lt: analyticsCutoff(now) } } }),
     prisma.rateLimit.deleteMany({ where: { windowStart: { lt: new Date(now.getTime() - RATE_LIMIT_RETENTION_MS) } } }),
   ])
-  return { deletedEvents: events.count, deletedRateLimits: rateLimits.count }
+  return { deletedEvents: events.count, deletedMarketingEvents: marketingEvents.count, deletedRateLimits: rateLimits.count }
 }
