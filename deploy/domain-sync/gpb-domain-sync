@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Writes Traefik routes for customers' verified domains. Runs on lando every minute.
+
+Source: getpersonalbrand repo deploy/domain-sync/. Docs: docs/CUSTOM_DOMAINS.md.
+Any failure leaves the last good routes in place.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+ENV = "/opt/sites/getpersonalbrand/app.env"
+OUT = "/data/coolify/proxy/dynamic/gpb-custom-domains.yaml"
+HOST = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]")
+
+
+def secret():
+    for line in open(ENV):
+        if line.startswith("CRON_SECRET="):
+            return line.split("=", 1)[1].strip().strip("\"'")
+    sys.exit("CRON_SECRET missing")
+
+
+def fetch():
+    # The secret goes in on stdin so it never shows in the process list.
+    done = subprocess.run(
+        ["curl", "-sS", "--fail", "-m", "45", "--resolve", "getpersonalbrand.com:443:127.0.0.1",
+         "-H", "@-", "https://getpersonalbrand.com/api/cron/domains"],
+        input=f"Authorization: Bearer {secret()}\n", capture_output=True, text=True)
+    if done.returncode:
+        sys.exit(f"app did not answer: {done.stderr.strip()}")
+    domains = json.loads(done.stdout)["domains"]
+    if not isinstance(domains, list) or not all(isinstance(d, str) and HOST.fullmatch(d) for d in domains):
+        sys.exit("app returned an invalid domain list")
+    return sorted(set(domains))
+
+
+def render(domains):
+    if not domains:
+        return "# Written by gpb-domain-sync. No customer domains.\n"
+    routers = {}
+    for domain in domains:
+        name = "gpb-custom-" + domain.replace(".", "_")
+        # Priority 1: above Coolify's catch-all (-1000), below every real site on this server.
+        rule = {"rule": f"Host(`{domain}`)", "service": "gpb@docker", "priority": 1}
+        routers[name] = {**rule, "entryPoints": ["https"], "tls": {"certResolver": "letsencrypt"}}
+        routers[name + "-http"] = {**rule, "entryPoints": ["http"], "middlewares": ["gpb-custom-https"]}
+    config = {"http": {"middlewares": {"gpb-custom-https": {"redirectScheme": {"scheme": "https", "permanent": True}}},
+                       "routers": routers}}
+    # JSON is valid YAML.
+    return "# Written by gpb-domain-sync. Do not edit.\n" + json.dumps(config, indent=1) + "\n"
+
+
+def main():
+    text = render(fetch())
+    try:
+        if open(OUT).read() == text:
+            return
+    except FileNotFoundError:
+        pass
+    # Traefik reads only .yaml/.yml/.toml, so it never sees the half-written file.
+    with open(OUT + ".tmp", "w") as out:
+        out.write(text)
+    os.replace(OUT + ".tmp", OUT)
+    print("routes updated:", text.count("-http\""), "domains")
+
+
+if __name__ == "__main__":
+    main()

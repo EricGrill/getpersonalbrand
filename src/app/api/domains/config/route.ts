@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
-import { domainsConfigured } from "@/lib/vercel-domains"
+import { domainsConfigured } from "@/lib/domain-dns"
 
 export async function GET() {
   const session = await getServerSession(authOptions)

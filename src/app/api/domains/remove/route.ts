@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth"
 import { z } from "zod"
 import { authOptions } from "@/lib/auth"
 import { DomainError, releaseDomain } from "@/lib/domains"
-import { domainsConfigured } from "@/lib/vercel-domains"
+import { domainsConfigured } from "@/lib/domain-dns"
 
 const bodySchema = z.object({ domainId: z.string().min(1) })
 

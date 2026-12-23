@@ -209,7 +209,9 @@ export function DomainManager({ siteId, domains: initialDomains }: DomainManager
                 {records.length > 0 ? (
                   <div className="mt-3 rounded-lg bg-blue-50 p-3">
                     <p className="mb-2 text-sm text-blue-900">
-                      Set these records at your DNS provider, then select Check again.
+                      {domain.status === "verified"
+                        ? "Your domain is connected. The secure certificate can take a few minutes the first time. Keep the A record in place."
+                        : "Add these records where you manage your domain. We check every few minutes, or select Check again."}
                     </p>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-sm">

@@ -1,0 +1,7 @@
+[Unit]
+Description=Traefik routes for getpersonalbrand.com customer domains
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gpb-domain-sync
+TimeoutStartSec=60
