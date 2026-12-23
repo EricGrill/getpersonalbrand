@@ -26,7 +26,15 @@ export async function getMarketingStats(days: StatsRange, now: Date = new Date()
         COUNT(*) FILTER (WHERE "eventType" = 'builder_start') AS "builderStarts",
         COUNT(*) FILTER (WHERE "eventType" = 'signup') AS "signups",
         COUNT(DISTINCT "userId") FILTER (WHERE "eventType" = 'resume_link_impression') AS "resumeLinkOwnersSeen",
-        COUNT(DISTINCT "userId") FILTER (WHERE "eventType" = 'resume_link_click') AS "resumeLinkOwnersClicked"
+        COUNT(DISTINCT "userId") FILTER (
+          WHERE "eventType" = 'resume_link_click'
+          AND "userId" IN (
+            SELECT "userId"
+            FROM "MarketingAnalyticsEvent"
+            WHERE "eventType" = 'resume_link_impression'
+              AND "timestamp" >= ${utcStart}::timestamp AND "timestamp" < ${utcEnd}::timestamp
+          )
+        ) AS "resumeLinkOwnersClicked"
       FROM "MarketingAnalyticsEvent"
       WHERE "timestamp" >= ${utcStart}::timestamp AND "timestamp" < ${utcEnd}::timestamp
     `,

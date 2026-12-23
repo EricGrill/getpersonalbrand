@@ -35,6 +35,21 @@ describe("ResumeLinkFakeDoor", () => {
     }))
   })
 
+  it("keeps Tab and Shift+Tab focus inside the explainer", () => {
+    const { getByRole } = render(<ResumeLinkFakeDoor />)
+    fireEvent.click(getByRole("button", { name: /Get a link for your résumé/ }))
+
+    const closeButton = getByRole("button", { name: "Close explainer" })
+    const doneButton = getByRole("button", { name: "Got it" })
+    expect(closeButton).toBe(document.activeElement)
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true })
+    expect(doneButton).toBe(document.activeElement)
+
+    fireEvent.keyDown(document, { key: "Tab" })
+    expect(closeButton).toBe(document.activeElement)
+  })
+
   it("closes with Escape without recording another impression", async () => {
     const { getByRole, queryByRole } = render(<ResumeLinkFakeDoor />)
     fireEvent.click(getByRole("button", { name: /Get a link for your résumé/ }))

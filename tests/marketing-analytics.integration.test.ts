@@ -94,8 +94,29 @@ describe.skipIf(!databaseConfigured)("marketing analytics against PostgreSQL", (
       expect(stats.totals.views).toBe(0)
       const stored = await prisma.marketingAnalyticsEvent.findMany({ orderBy: { timestamp: "asc" } })
       expect(stored.map((event) => event.userId)).toEqual([owner.id, owner.id, owner.id, owner.id, null])
+      expect(stored.every((event) => event.visitorHash === null)).toBe(true)
     } finally {
       await prisma.user.delete({ where: { id: owner.id } })
+    }
+  })
+
+  it("excludes click-only owners from the fake-door click-through rate", async () => {
+    const seenOwner = await prisma.user.create({
+      data: { id: "marketing-resume-seen", email: "resume-seen@example.test", username: "marketing-resume-seen" },
+    })
+    const clickOnlyOwner = await prisma.user.create({
+      data: { id: "marketing-resume-click-only", email: "resume-click-only@example.test", username: "marketing-resume-click-only" },
+    })
+
+    try {
+      expect((await track({ path: "/dashboard", eventType: "resume_link_impression" }, "198.51.100.1", NOW, UA, seenOwner.id)).status).toBe(202)
+      expect((await track({ path: "/dashboard", eventType: "resume_link_click" }, "198.51.100.2", NOW, UA, clickOnlyOwner.id)).status).toBe(202)
+
+      const stats = await getMarketingStats(30, NOW)
+
+      expect(stats.resumeLink).toEqual({ ownersSeen: 1, ownersClicked: 0, clickThroughRate: 0 })
+    } finally {
+      await prisma.user.deleteMany({ where: { id: { in: [seenOwner.id, clickOnlyOwner.id] } } })
     }
   })
 

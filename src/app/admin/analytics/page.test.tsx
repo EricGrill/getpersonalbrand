@@ -30,6 +30,7 @@ describe("MarketingAnalyticsPage", () => {
     expect(html).toContain("Owners who clicked")
     expect(html).toContain("Owner click-through rate")
     expect(html).toContain("30.0%")
+    expect(html).toContain("read the result on day 30 after launch")
     expect(statsMock).toHaveBeenCalledWith(30)
   })
 })

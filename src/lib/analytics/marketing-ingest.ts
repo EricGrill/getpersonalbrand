@@ -50,6 +50,8 @@ export async function handleMarketingTrackEvent(req: Request, now: Date = new Da
     return { status: 429, body: { error: "Too many events." } }
   }
 
+  const isResumeLinkEvent = event.eventType === "resume_link_impression" || event.eventType === "resume_link_click"
+
   await prisma.marketingAnalyticsEvent.create({
     data: {
       path: event.path,
@@ -57,8 +59,8 @@ export async function handleMarketingTrackEvent(req: Request, now: Date = new Da
       referrer: referrerHost(event.referrer),
       country: countryFromHeaders(req.headers),
       deviceType: deviceType(userAgent),
-      visitorHash: visitorHash({ ip, userAgent, siteId: MARKETING_ANALYTICS_ID, now, salt }),
-      userId: event.eventType === "resume_link_impression" || event.eventType === "resume_link_click" ? userId : null,
+      visitorHash: isResumeLinkEvent ? null : visitorHash({ ip, userAgent, siteId: MARKETING_ANALYTICS_ID, now, salt }),
+      userId: isResumeLinkEvent ? userId : null,
       timestamp: now,
     },
   })

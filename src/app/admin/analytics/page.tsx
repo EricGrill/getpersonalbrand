@@ -56,7 +56,7 @@ export default async function MarketingAnalyticsPage({ searchParams }: PageProps
 
         <section aria-labelledby="resume-link-stats">
           <h2 id="resume-link-stats" className="text-lg font-semibold text-gray-900">Résumé link fake door</h2>
-          <p className="mt-1 text-sm text-gray-500">Distinct signed-in owners in the selected period.</p>
+          <p className="mt-1 text-sm text-gray-500">Distinct signed-in owners in the selected period. For the 15% launch decision, select 30 days and read the result on day 30 after launch.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <StatCard label="Owners who saw it" value={stats.resumeLink.ownersSeen} />
             <StatCard label="Owners who clicked" value={stats.resumeLink.ownersClicked} />

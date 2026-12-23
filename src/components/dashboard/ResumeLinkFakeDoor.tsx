@@ -7,6 +7,7 @@ import { trackResumeLinkEvent } from "@/components/analytics/marketing-analytics
 export function ResumeLinkFakeDoor() {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -17,9 +18,32 @@ export function ResumeLinkFakeDoor() {
     if (!open) return
 
     const trigger = triggerRef.current
+    const dialog = dialogRef.current
+    if (!dialog) return
+
     closeRef.current?.focus()
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false)
+      if (event.key === "Escape") {
+        setOpen(false)
+        return
+      }
+      if (event.key !== "Tab") return
+
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ))
+      const first = focusable[0]
+      const last = focusable.at(-1)
+      if (!first || !last) return
+
+      const focusIsInside = document.activeElement instanceof Node && dialog.contains(document.activeElement)
+      if (event.shiftKey && (document.activeElement === first || !focusIsInside)) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !focusIsInside)) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => {
@@ -53,6 +77,7 @@ export function ResumeLinkFakeDoor() {
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="resume-link-title"
