@@ -13,7 +13,7 @@ Source: [getpersonalbrand.com Linear project](https://linear.app/chainbytes/proj
 ## Contracts every ticket follows
 
 * **Routes:** `/s/[username]` renders a site by username; `/d/[domain]` renders by custom domain. Only the proxy rewrites to them.
-* **Tracking:** `POST /api/analytics/track` with `{ siteId, eventType: "page_view" | "link_click", linkId?, referrer? }` tracks published sites. `POST /api/analytics/marketing` with `{ path, eventType: "page_view" | "builder_start" | "signup", referrer? }` tracks the cookieless public marketing funnel; `/admin/analytics` is its read-only admin report.
+* **Tracking:** `POST /api/analytics/track` with `{ siteId, eventType: "page_view" | "link_click", linkId?, referrer? }` tracks published sites. `POST /api/analytics/marketing` with `{ path, eventType: "page_view" | "builder_start" | "signup", referrer? }` tracks the cookieless public marketing funnel; `/admin/analytics` is its read-only admin report, and `GET /api/analytics/marketing/stats` returns the same totals to holders of `MARKETING_STATS_TOKEN`.
 * **Contact:** `POST /api/contact` with `{ siteId, name, email, message, website }` (`website` is a honeypot and must be empty).
 * **Reports:** public pages link to `/report?site=<username>`.
 * **Block data shapes** in `src/types/blocks.ts` do not change. `theme.template` is `modern`, `bold` or `classic`.

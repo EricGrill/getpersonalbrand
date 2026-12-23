@@ -26,6 +26,7 @@ export const envSchema = z.object({
     (value ?? "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean),
   ),
   CRON_SECRET: optionalString,
+  MARKETING_STATS_TOKEN: optionalString,
   ANALYTICS_SALT: optionalString,
   NAME_AI_URL: optionalString,
   NAME_AI_KEY: optionalString,
