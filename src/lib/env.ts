@@ -17,7 +17,9 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   CUSTOM_DOMAIN_IP: optionalString,
-  BLOB_READ_WRITE_TOKEN: optionalString,
+  FILES_S3_BUCKET: optionalString,
+  FILES_S3_ACCESS_KEY_ID: optionalString,
+  FILES_S3_SECRET_ACCESS_KEY: optionalString,
   RESEND_API_KEY: optionalString,
   EMAIL_FROM: optionalString,
   ADMIN_EMAILS: z.string().optional().transform((value) =>

@@ -41,19 +41,12 @@ export function ImageField({
   const [isUploading, setIsUploading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const [fallbackToUrl, setFallbackToUrl] = useState(false)
+  const [useLink, setUseLink] = useState(false)
 
   const href = safeHref(value ?? "")
   const preview = href && /^https?:/.test(href) ? href : null
 
-  const uploadsEnabled =
-    !fallbackToUrl &&
-    Boolean(
-      process.env.BLOB_READ_WRITE_TOKEN?.trim() ||
-        process.env.NEXT_PUBLIC_BLOB_READ_WRITE_TOKEN?.trim(),
-    )
-
-  if (!uploadsEnabled) {
+  if (useLink) {
     return (
       <div className="space-y-2">
         <label htmlFor={id} className="block text-sm font-medium text-gray-700">
@@ -121,7 +114,7 @@ export function ImageField({
       }
 
       if (response.status === 503 || data.code === "NOT_CONFIGURED") {
-        setFallbackToUrl(true)
+        setUseLink(true)
         return
       }
 
@@ -221,6 +214,14 @@ export function ImageField({
           <p className="text-xs text-gray-500">
             or drag and drop a JPEG, PNG, WebP, or GIF image (max 4 MB)
           </p>
+          <button
+            type="button"
+            disabled={isUploading}
+            onClick={() => setUseLink(true)}
+            className="text-xs text-gray-600 underline hover:text-gray-900"
+          >
+            Use a link instead
+          </button>
         </div>
       </div>
 
