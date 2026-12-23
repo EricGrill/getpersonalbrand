@@ -90,7 +90,7 @@ export default function PrivacyPage() {
           You can review and change much of your site content through the editor and settings. You may also request access to, correction of, export of, or deletion of your personal information, subject to applicable law and legitimate retention needs.
         </p>
         <p>
-          Depending on where you live, you may have additional rights to object to or restrict certain processing. You may also have the right to complain to a local data protection authority. Requests can be made through the support channel provided with the service.
+          Depending on where you live, you may have additional rights to object to or restrict certain processing. You may also have the right to complain to a local data protection authority. Requests can be made through the <Link href="/contact" className="font-semibold text-[#365f50] underline underline-offset-4">support channel</Link> provided with the service.
         </p>
       </LegalSection>
 
@@ -102,7 +102,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="9. Children and international processing">
         <p>
-          GetPersonalBrand is not directed to children under 13, and we do not knowingly collect personal information from them. If you believe a child under 13 has provided personal information, contact us through the available support channel so we can review and delete it as appropriate.
+          GetPersonalBrand is not directed to children under 13, and we do not knowingly collect personal information from them. If you believe a child under 13 has provided personal information, contact us through the available <Link href="/contact" className="font-semibold text-[#365f50] underline underline-offset-4">support channel</Link> so we can review and delete it as appropriate.
         </p>
         <p>
           The service may use infrastructure located in countries other than your own. By using the service, you understand that your information may be processed in those locations, subject to appropriate safeguards where required.

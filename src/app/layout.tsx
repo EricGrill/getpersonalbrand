@@ -20,7 +20,11 @@ export const metadata: Metadata = {
   applicationName: "GetPersonalBrand",
   keywords: ["personal website", "portfolio builder", "link in bio", "personal brand"],
   icons: {
-    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
     shortcut: [{ url: "/favicon.svg", type: "image/svg+xml" }],
     apple: [{ url: "/apple-touch-icon.png", type: "image/png" }],
   },

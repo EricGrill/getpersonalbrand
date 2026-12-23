@@ -1,5 +1,5 @@
-import { PublicSiteNotFound } from "@/components/site/PublicSite"
+import { NotFoundPage } from "@/components/not-found-page"
 
 export default function DomainSiteNotFound() {
-  return <PublicSiteNotFound />
+  return <NotFoundPage site />
 }

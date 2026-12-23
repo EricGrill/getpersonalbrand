@@ -64,7 +64,7 @@ export function PublicSite({ site }: { site: PublicSiteData }) {
       <footer className="border-t border-gray-100 px-4 py-6 text-center text-xs text-gray-500">
         <div className="mx-auto flex max-w-4xl flex-col items-center justify-center gap-3 sm:flex-row sm:gap-6">
           <a
-            href={appUrl()}
+            href={appUrl("/?utm_source=user_site")}
             className="font-medium text-gray-600 transition hover:text-gray-900"
           >
             Made with GetPersonalBrand
@@ -78,25 +78,5 @@ export function PublicSite({ site }: { site: PublicSiteData }) {
         </div>
       </footer>
     </div>
-  )
-}
-
-export function PublicSiteNotFound() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f7f8f2] px-6 py-16 text-[#173f35]">
-      <div className="w-full max-w-lg rounded-3xl border border-[#173f35]/10 bg-white p-10 text-center shadow-sm">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#6b8f3d]">404</p>
-        <h1 className="mt-4 text-3xl font-extrabold tracking-tight">This site is not available</h1>
-        <p className="mt-4 leading-7 text-[#62766d]">
-          It may have been moved, set to private, or suspended. Check the address or visit GetPersonalBrand to create your own site.
-        </p>
-        <a
-          href={appUrl()}
-          className="mt-8 inline-flex rounded-full bg-[#173f35] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#24594b]"
-        >
-          Visit GetPersonalBrand
-        </a>
-      </div>
-    </main>
   )
 }

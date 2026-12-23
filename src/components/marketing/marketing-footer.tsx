@@ -1,9 +1,11 @@
 import Link from "next/link"
+import { SupportEmail } from "./support-email"
 import { BrandMark } from "./marketing-header"
 
 const links = [
   { href: "/", label: "Home" },
   { href: "/names", label: "Name finder" },
+  { href: "/contact", label: "Contact" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/acceptable-use", label: "Acceptable use" },
@@ -30,8 +32,9 @@ export function MarketingFooter() {
             ))}
           </nav>
         </div>
-        <div className="flex flex-col gap-2 pt-6 text-xs leading-5 text-white/50 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 pt-6 text-xs leading-5 text-white/50 lg:flex-row lg:items-center lg:justify-between">
           <p>&copy; {new Date().getFullYear()} GetPersonalBrand. All rights reserved.</p>
+          <p className="text-sm text-white/80"><SupportEmail /></p>
           <p>Your work. Your story. Your site.</p>
         </div>
       </div>

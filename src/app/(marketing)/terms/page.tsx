@@ -28,7 +28,7 @@ export default function TermsPage() {
           You must be at least 13 years old and legally able to enter into this agreement. If you are under the age of legal majority where you live, you may use the service only with the involvement and consent of a parent or legal guardian.
         </p>
         <p>
-          Provide accurate registration information and keep it current. You are responsible for safeguarding your password and for activity under your account. Tell us promptly through the available support channel if you believe your account has been accessed without permission.
+          Provide accurate registration information and keep it current. You are responsible for safeguarding your password and for activity under your account. Tell us promptly through the available <Link href="/contact" className="font-semibold text-[#365f50] underline underline-offset-4">support channel</Link> if you believe your account has been accessed without permission.
         </p>
       </LegalSection>
 

@@ -131,44 +131,47 @@ describe("PublicSite", () => {
     })
   })
 
-  it.each([
+  describe.each([
     ["username", undefined],
     ["custom domain", "ada.example.com"],
-  ])("submits the published site id from the %s render path", async (_label, domain) => {
-    const publicSite = { ...site, ...(domain ? { domain } : {}) }
-    const loader = domain ? getPublicSiteByDomain : getPublicSiteByUsername
-    vi.mocked(loader).mockResolvedValue(publicSite)
-    const page = domain
-      ? await CustomDomainPage({ params: Promise.resolve({ domain }) })
-      : await UserSitePage({ params: Promise.resolve({ username: "ada" }) })
-    render(page)
+  ])("%s render path", (_label, domain) => {
+    beforeEach(async () => {
+      const publicSite = { ...site, ...(domain ? { domain } : {}) }
+      const loader = domain ? getPublicSiteByDomain : getPublicSiteByUsername
+      vi.mocked(loader).mockResolvedValue(publicSite)
+      const page = domain
+        ? await CustomDomainPage({ params: Promise.resolve({ domain }) })
+        : await UserSitePage({ params: Promise.resolve({ username: "ada" }) })
+      render(page)
 
-    expect(loader).toHaveBeenCalledWith(domain ?? "ada")
-    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Grace Hopper" } })
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "grace@example.com" } })
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Test message" } })
-    fireEvent.click(screen.getByRole("button", { name: "Send message" }))
-
-    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Message sent"))
-    const contactCall = fetchMock.mock.calls.find(([url]) => url === "/api/contact")
-    expect(contactCall).toBeDefined()
-    expect(JSON.parse(contactCall![1].body)).toEqual({
-      siteId: "site-1",
-      name: "Grace Hopper",
-      email: "grace@example.com",
-      message: "Test message",
-      website: "",
+      expect(loader).toHaveBeenCalledWith(domain ?? "ada")
     })
-  })
 
-  it("links to the app host in the public footer", () => {
-    render(<PublicSite site={site} />)
+    it("submits the published site id", async () => {
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Grace Hopper" } })
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "grace@example.com" } })
+      fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Test message" } })
+      fireEvent.click(screen.getByRole("button", { name: "Send message" }))
 
-    expect(screen.getByRole("link", { name: "Made with GetPersonalBrand" }).getAttribute("href")).toBe(
-      "https://getpersonalbrand.com",
-    )
-    expect(screen.getByRole("link", { name: "Report this page" }).getAttribute("href")).toBe(
-      "https://getpersonalbrand.com/report?site=ada",
-    )
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Message sent"))
+      const contactCall = fetchMock.mock.calls.find(([url]) => url === "/api/contact")
+      expect(contactCall).toBeDefined()
+      expect(JSON.parse(contactCall![1].body)).toEqual({
+        siteId: "site-1",
+        name: "Grace Hopper",
+        email: "grace@example.com",
+        message: "Test message",
+        website: "",
+      })
+    })
+
+    it("attributes the homepage link to the user site and preserves the report URL", () => {
+      expect(screen.getByRole("link", { name: "Made with GetPersonalBrand" }).getAttribute("href")).toBe(
+        "https://getpersonalbrand.com/?utm_source=user_site",
+      )
+      expect(screen.getByRole("link", { name: "Report this page" }).getAttribute("href")).toBe(
+        "https://getpersonalbrand.com/report?site=ada",
+      )
+    })
   })
 })
