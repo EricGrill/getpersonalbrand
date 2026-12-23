@@ -13,6 +13,15 @@ import { ThemePanel } from "./ThemePanel"
 import { Save, Eye, Settings } from "lucide-react"
 import { siteUrl } from "@/lib/site-url"
 
+function formatTimeAgo(date: Date): string {
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000)
+  if (seconds < 10) return "just now"
+  if (seconds < 60) return `${seconds}s ago`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  return `${Math.floor(minutes / 60)}h ago`
+}
+
 interface PageEditorProps {
   initialBlocks: Block[]
   initialTheme: SiteTheme
@@ -20,11 +29,13 @@ interface PageEditorProps {
   initialPublishedTheme?: SiteTheme | null
   isPublished?: boolean
   onSave: (blocks: Block[], theme: SiteTheme) => Promise<void>
-  onPublish?: (published: boolean) => Promise<void>
+  onPublish?: (published: boolean) => Promise<boolean>
   onPreview: () => void
   onDraftPreview?: () => { navigate: () => void; close: () => void } | null
   username: string
 }
+
+type LiveStatus = "verified" | "pending" | null
 
 export function PageEditor({
   initialBlocks, initialTheme, initialPublishedBlocks, initialPublishedTheme,
@@ -38,6 +49,8 @@ export function PageEditor({
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [published, setPublished] = useState(isPublished)
+  const [liveStatus, setLiveStatus] = useState<LiveStatus>(isPublished ? "verified" : null)
+  const [liveCheckedAt, setLiveCheckedAt] = useState<Date | null>(isPublished ? new Date() : null)
   const serialized = JSON.stringify({ blocks, theme })
   const [savedKey, setSavedKey] = useState(serialized)
   const [publishedKey, setPublishedKey] = useState(
@@ -181,14 +194,37 @@ export function PageEditor({
     if (!onPublish || publishing) return
     setPublishing(true)
     setError(null)
+    setLiveStatus(null)
     try {
       const snapshot = nextPublished ? await saveCurrent() : savedRef.current
       if (nextPublished && snapshot !== currentRef.current.key) {
         throw new Error("Changes were made while saving. Publish again to include them.")
       }
-      await onPublish(nextPublished)
+      const live = await onPublish(nextPublished)
       setPublished(nextPublished)
-      if (nextPublished) setPublishedKey(snapshot)
+      if (nextPublished) {
+        setPublishedKey(snapshot)
+        setLiveStatus(live ? "verified" : "pending")
+        setLiveCheckedAt(new Date())
+      } else {
+        setLiveStatus(live ? null : "pending")
+        setLiveCheckedAt(new Date())
+      }
+    } catch (cause) {
+      reportError(cause)
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  const handleRetryVerify = async () => {
+    if (!onPublish || publishing) return
+    setPublishing(true)
+    setError(null)
+    try {
+      const live = await onPublish(published)
+      setLiveStatus(live ? "verified" : "pending")
+      setLiveCheckedAt(new Date())
     } catch (cause) {
       reportError(cause)
     } finally {
@@ -244,7 +280,23 @@ export function PageEditor({
         {showThemePanel && <ThemePanel theme={theme} onUpdate={handleThemeUpdate} />}
       </div>
       {onPublish && <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white p-3">
-        <p className="text-sm text-gray-600">{unpublished ? "You have unpublished changes" : "Site is live"}</p>
+        <div className="text-sm text-gray-600">
+          {unpublished ? (
+            <p>You have unpublished changes</p>
+          ) : liveStatus === "verified" ? (
+            <p>Live: checked {liveCheckedAt ? formatTimeAgo(liveCheckedAt) : "just now"}</p>
+          ) : liveStatus === "pending" ? (
+            <p>
+              Saved; the public page can take up to a minute{" "}
+              <button onClick={() => void handleRetryVerify()} disabled={publishing}
+                className="text-blue-600 hover:underline disabled:opacity-50">
+                Retry
+              </button>
+            </p>
+          ) : (
+            <p>Site is live</p>
+          )}
+        </div>
         <div className="flex gap-2">
           {published && <button onClick={() => void handlePublish(false)} disabled={saving || publishing}
             className="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 disabled:opacity-50">Unpublish</button>}

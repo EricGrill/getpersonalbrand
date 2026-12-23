@@ -15,11 +15,12 @@ interface EditorClientProps {
   isPublished: boolean
 }
 
-async function checkResponse(response: Response) {
+async function checkResponse(response: Response): Promise<{ live?: boolean }> {
+  const result = await response.json().catch(() => null)
   if (!response.ok) {
-    const result = await response.json().catch(() => null)
     throw new Error(result?.error || "Unable to save your site. Please try again.")
   }
+  return result ?? {}
 }
 
 export function EditorClient({ username, initialBlocks, initialTheme,
@@ -36,12 +37,13 @@ export function EditorClient({ username, initialBlocks, initialTheme,
     window.open(siteUrl(username), "_blank")
   }
 
-  const handlePublish = useCallback(async (published: boolean) => {
-    await checkResponse(await fetch("/api/sites/publish", {
+  const handlePublish = useCallback(async (published: boolean): Promise<boolean> => {
+    const result = await checkResponse(await fetch("/api/sites/publish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ published }),
     }))
+    return result.live === true
   }, [])
 
   const handleDraftPreview = () => {
