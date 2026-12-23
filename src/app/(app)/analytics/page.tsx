@@ -221,7 +221,7 @@ function StatsView({ stats }: { stats: SiteStats }) {
         )}
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <CountTable
           title="Top referrers"
           keyHeader="Source"
@@ -236,23 +236,8 @@ function StatsView({ stats }: { stats: SiteStats }) {
           total={totals.views}
           empty="No device data yet."
         />
-        <CountTable
-          title="Countries"
-          keyHeader="Country"
-          rows={stats.countries.map((c) => ({ key: c.country, label: countryName(c.country), count: c.count }))}
-          total={totals.views}
-          empty="No country data yet."
-        />
       </div>
+      <p className="mt-4 text-sm text-gray-500">Country data isn&apos;t available on this host.</p>
     </>
   )
-}
-
-function countryName(code: string) {
-  if (!/^[A-Z]{2}$/.test(code)) return code
-  try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code
-  } catch {
-    return code
-  }
 }

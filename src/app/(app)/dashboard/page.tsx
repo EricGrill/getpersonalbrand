@@ -16,13 +16,7 @@ export default async function DashboardPage() {
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     include: {
-      site: {
-        include: {
-          _count: {
-            select: { analyticsEvents: true },
-          },
-        },
-      },
+      site: true,
     },
   })
 
@@ -35,8 +29,19 @@ export default async function DashboardPage() {
     redirect("/onboarding")
   }
 
+  const [totalVisits, totalClicks, visitorRows] = await Promise.all([
+    prisma.analyticsEvent.count({ where: { siteId: user.site.id, eventType: "page_view" } }),
+    prisma.analyticsEvent.count({ where: { siteId: user.site.id, eventType: "link_click" } }),
+    prisma.analyticsEvent.findMany({
+      where: { siteId: user.site.id, eventType: "page_view", visitorHash: { not: null } },
+      select: { visitorHash: true },
+      distinct: ["visitorHash"],
+    }),
+  ])
+  const uniqueVisitors = visitorRows.length
+  const hasUnpublishedChanges = user.site.published && JSON.stringify({ blocks: user.site.content, theme: user.site.theme }) !==
+    JSON.stringify({ blocks: user.site.publishedContent, theme: user.site.publishedTheme })
   const siteAddress = siteUrl(user.username).replace(/^https?:\/\//, "")
-  const totalViews = user.site?._count.analyticsEvents || 0
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -67,20 +72,35 @@ export default async function DashboardPage() {
           <div className="flex items-center gap-2">
             <span
               className={`px-2 py-1 text-xs font-medium rounded-full ${
-                user.site?.published
+                user.site.published && !hasUnpublishedChanges
                   ? "bg-green-100 text-green-700"
                   : "bg-yellow-100 text-yellow-700"
               }`}
             >
-              {user.site?.published ? "Published" : "Draft"}
+              {user.site.published
+                ? hasUnpublishedChanges ? "Live · unpublished changes" : "Live"
+                : "Draft"}
             </span>
+            {hasUnpublishedChanges && (
+              <Link href="/editor" className="text-sm font-medium text-blue-600 hover:underline">
+                Publish
+              </Link>
+            )}
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
           <div className="bg-gray-50 rounded-lg p-4">
-            <div className="text-2xl font-bold text-gray-900">{totalViews}</div>
-            <div className="text-sm text-gray-500">Total Page Views</div>
+            <div className="text-2xl font-bold text-gray-900">{totalVisits}</div>
+            <div className="text-sm text-gray-500">Visits</div>
+          </div>
+          <div className="bg-gray-50 rounded-lg p-4">
+            <div className="text-2xl font-bold text-gray-900">{uniqueVisitors}</div>
+            <div className="text-sm text-gray-500">Unique visitors</div>
+          </div>
+          <div className="bg-gray-50 rounded-lg p-4">
+            <div className="text-2xl font-bold text-gray-900">{totalClicks}</div>
+            <div className="text-sm text-gray-500">Link clicks</div>
           </div>
           <div className="bg-gray-50 rounded-lg p-4">
             <div className="text-2xl font-bold text-gray-900">
