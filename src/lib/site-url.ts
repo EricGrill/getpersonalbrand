@@ -33,3 +33,16 @@ export function siteUrl(username: string): string {
   url.host = siteHost(username)
   return url.origin
 }
+
+export function withoutTrackingParams(value: string): string {
+  const url = new URL(value)
+  url.search = ""
+  url.hash = ""
+  if (url.pathname === "/" || url.pathname === "") return url.origin
+  return url.toString().replace(/\/$/, "")
+}
+
+export function canonicalSiteUrl(username: string, customDomain?: string | null): string {
+  if (customDomain) return withoutTrackingParams(`https://${customDomain}`)
+  return withoutTrackingParams(siteUrl(username))
+}

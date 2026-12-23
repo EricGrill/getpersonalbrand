@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.mocked(getServerSession).mockResolvedValue({ user: { id: "owner", username: "alice" }, expires: "2099-01-01" })
   vi.mocked(rateLimit).mockResolvedValue({ ok: true, remaining: 10 })
   vi.mocked(prisma.site.findUnique).mockResolvedValue({ id: "owner-site", content: [], theme: DEFAULT_THEME } as never)
-  vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "owner" } as never)
+  vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "owner", username: "alice" } as never)
 })
 
 describe("draft and publication routes", () => {
@@ -65,7 +65,9 @@ describe("draft and publication routes", () => {
 
   it("onboarding publishes the first version using the session owner", async () => {
     const body = payload()
-    expect((await onboard(request(body))).status).toBe(200)
+    const response = await onboard(request(body))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ success: true, username: "alice" })
     const data = { content: body.blocks, theme: body.theme, publishedContent: body.blocks, publishedTheme: body.theme, publishedAt: expect.any(Date), published: true }
     expect(prisma.site.upsert).toHaveBeenCalledWith({ where: { userId: "owner" }, create: { userId: "owner", ...data }, update: data })
     expect(revalidatePath).toHaveBeenCalledWith("/s/alice")

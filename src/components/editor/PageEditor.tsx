@@ -11,7 +11,8 @@ import { BlockSidebar } from "./BlockSidebar"
 import { EditorCanvas } from "./EditorCanvas"
 import { ThemePanel } from "./ThemePanel"
 import { Save, Eye, Settings } from "lucide-react"
-import { siteUrl } from "@/lib/site-url"
+import { canonicalSiteUrl, siteUrl } from "@/lib/site-url"
+import { SiteSharePanel } from "@/components/share/SiteSharePanel"
 
 interface PageEditorProps {
   initialBlocks: Block[]
@@ -24,11 +25,12 @@ interface PageEditorProps {
   onPreview: () => void
   onDraftPreview?: () => { navigate: () => void; close: () => void } | null
   username: string
+  customDomain?: string | null
 }
 
 export function PageEditor({
   initialBlocks, initialTheme, initialPublishedBlocks, initialPublishedTheme,
-  isPublished = false, onSave, onPublish, onPreview, onDraftPreview, username,
+  isPublished = false, onSave, onPublish, onPreview, onDraftPreview, username, customDomain = null,
 }: PageEditorProps) {
   const [blocks, setBlocks] = useState<Block[]>(initialBlocks)
   const [theme, setTheme] = useState<SiteTheme>(initialTheme || DEFAULT_THEME)
@@ -244,7 +246,10 @@ export function PageEditor({
         {showThemePanel && <ThemePanel theme={theme} onUpdate={handleThemeUpdate} />}
       </div>
       {onPublish && <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white p-3">
-        <p className="text-sm text-gray-600">{unpublished ? "You have unpublished changes" : "Site is live"}</p>
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm text-gray-600">{unpublished ? "You have unpublished changes" : "Site is live"}</p>
+          {published && <SiteSharePanel url={canonicalSiteUrl(username, customDomain)} variant="compact" />}
+        </div>
         <div className="flex gap-2">
           {published && <button onClick={() => void handlePublish(false)} disabled={saving || publishing}
             className="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 disabled:opacity-50">Unpublish</button>}

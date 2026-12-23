@@ -43,7 +43,7 @@ describe("onboarding", () => {
   it("keeps user inputs after a failed save and supports retry", async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce({ ok: false, json: async () => ({ error: "Too many requests. Please try again." }) })
-      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, username: "alice" }) })
     vi.stubGlobal("fetch", fetch)
     enterLinks()
     fireEvent.change(screen.getByLabelText("Link 1 URL"), { target: { value: "https://example.com" } })
@@ -52,12 +52,35 @@ describe("onboarding", () => {
     expect((screen.getByLabelText("Link 1 URL") as HTMLInputElement).value).toBe("https://example.com")
     expect(push).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole("button", { name: /Create My Site/ }))
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/editor"))
-    expect(screen.getByText("Your site is published!")).toBeTruthy()
+    await waitFor(() => expect(screen.getByText("Your site is published!")).toBeTruthy())
+    expect(push).not.toHaveBeenCalled()
+    expect(screen.getByText("https://getpersonalbrand.com/site/alice")).toBeTruthy()
     const payload = JSON.parse(fetch.mock.calls[1][1].body)
     expect(payload.blocks.find((block: { type: string }) => block.type === "hero").data.name).toBe("Ada Lovelace")
     expect(payload.blocks.find((block: { type: string }) => block.type === "links").data.links[0].url).toBe("https://example.com/")
     expect(payload.siteId).toBeUndefined()
+  })
+
+  it("stays on the published screen with copy, open, QR downloads, and keep editing", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, username: "alice" }),
+    }))
+    enterLinks()
+    fireEvent.click(screen.getByRole("button", { name: /Create My Site/ }))
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Your site is published!" })).toBeTruthy())
+    expect(push).not.toHaveBeenCalled()
+    expect(screen.queryByText("Redirecting you to the editor...")).toBeNull()
+    expect(screen.getByText("https://getpersonalbrand.com/site/alice")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://getpersonalbrand.com/site/alice"))
+    expect(screen.getByRole("link", { name: "Open" }).getAttribute("href")).toBe("https://getpersonalbrand.com/site/alice")
+    expect(screen.getByRole("button", { name: "Download QR (PNG)" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Download QR (SVG)" })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }))
+    expect(push).toHaveBeenCalledWith("/editor")
   })
 
   it("reports network errors without losing the current step", async () => {

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation"
 import { TEMPLATES, cloneTemplateBlocks, Template } from "@/lib/templates"
 import { siteContentSchema } from "@/lib/validation/site-content"
 import { Check, ArrowRight, ArrowLeft, Loader2 } from "lucide-react"
+import { canonicalSiteUrl } from "@/lib/site-url"
+import { SiteSharePanel } from "@/components/share/SiteSharePanel"
 
 type Step = "template" | "profile" | "links" | "complete"
 
@@ -23,6 +25,7 @@ export default function OnboardingPage() {
   ])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [publishedUsername, setPublishedUsername] = useState<string | null>(null)
 
   const handleTemplateSelect = (template: Template) => {
     setSelectedTemplate(template)
@@ -92,12 +95,15 @@ export default function OnboardingPage() {
         body: JSON.stringify(result.data),
       })
 
+      const body = await response.json().catch(() => null)
       if (!response.ok) {
-        const body = await response.json().catch(() => null)
         throw new Error(body?.error || "Could not create your site. Please try again.")
       }
+      if (typeof body?.username !== "string" || !body.username) {
+        throw new Error("Your site is published, but the live address could not be loaded.")
+      }
+      setPublishedUsername(body.username)
       setStep("complete")
-      router.push("/editor")
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not create your site. Please try again.")
     } finally {
@@ -370,17 +376,27 @@ export default function OnboardingPage() {
             </>
           )}
 
-          {step === "complete" && (
-            <div className="text-center py-8">
+          {step === "complete" && publishedUsername && (
+            <div className="py-8">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Check className="w-8 h-8 text-green-600" />
               </div>
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">
+              <h1 className="text-2xl font-bold text-gray-900 mb-2 text-center">
                 Your site is published!
               </h1>
-              <p className="text-gray-600">
-                Redirecting you to the editor...
+              <p className="text-gray-600 mb-6 text-center">
+                Share this address anywhere. Copy the link or download a QR code.
               </p>
+              <SiteSharePanel url={canonicalSiteUrl(publishedUsername)} />
+              <div className="mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => router.push("/editor")}
+                  className="flex items-center gap-2 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  Keep editing <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           )}
         </div>

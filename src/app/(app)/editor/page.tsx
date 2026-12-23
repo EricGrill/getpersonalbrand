@@ -14,7 +14,7 @@ export default async function EditorPage() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    include: { site: true },
+    include: { site: { include: { domains: true } } },
   })
 
   if (!user || !user.site) {
@@ -23,11 +23,13 @@ export default async function EditorPage() {
 
   const blocks = (user.site.content as unknown as Block[]) || []
   const theme = (user.site.theme as unknown as SiteTheme) || DEFAULT_THEME
+  const customDomain = user.site.domains.find((domain) => domain.status === "verified" && domain.verifiedAt)?.domain ?? null
 
   return (
     <EditorClient
       siteId={user.site.id}
       username={user.username}
+      customDomain={customDomain}
       initialBlocks={blocks}
       initialTheme={theme}
       isPublished={user.site.published}

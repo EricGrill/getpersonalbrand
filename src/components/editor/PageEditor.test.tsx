@@ -10,7 +10,7 @@ const about: Block = { id: "about", type: "about", data: { title: "About", conte
 const props = () => ({ initialBlocks: [hero, about], initialTheme: DEFAULT_THEME,
   initialPublishedBlocks: [hero, about], initialPublishedTheme: DEFAULT_THEME,
   isPublished: true, onSave: vi.fn().mockResolvedValue(undefined), onPublish: vi.fn().mockResolvedValue(undefined),
-  onPreview: vi.fn(), onDraftPreview: vi.fn().mockReturnValue({ navigate: vi.fn(), close: vi.fn() }), username: "test" })
+  onPreview: vi.fn(), onDraftPreview: vi.fn().mockReturnValue({ navigate: vi.fn(), close: vi.fn() }), username: "test" as string, customDomain: null as string | null })
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
@@ -185,5 +185,25 @@ describe("PageEditor draft workflow", () => {
     rename("Unsaved edit")
     expect(fireEvent.click(screen.getByRole("link", { name: "Dashboard" }))).toBe(false)
     expect(confirm).toHaveBeenCalledWith("You have unsaved changes. Leave this page?")
+  })
+
+  it("shows the live URL and copies it once the site is published", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    render(<PageEditor {...props()} />)
+    expect(screen.getByText("https://getpersonalbrand.com/site/test")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }))
+    expect(writeText).toHaveBeenCalledWith("https://getpersonalbrand.com/site/test")
+  })
+
+  it("shows a verified custom domain first in the published footer", () => {
+    render(<PageEditor {...props()} customDomain="ada.example.com" />)
+    expect(screen.getByText("https://ada.example.com")).toBeTruthy()
+    expect(screen.queryByText("https://getpersonalbrand.com/site/test")).toBeNull()
+  })
+
+  it("hides the live share URL until the site is published", () => {
+    render(<PageEditor {...props()} isPublished={false} initialPublishedBlocks={null} initialPublishedTheme={null} />)
+    expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull()
   })
 })

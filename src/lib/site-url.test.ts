@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { appUrl, siteHost, siteUrl } from "./site-url"
+import { appUrl, canonicalSiteUrl, siteHost, siteUrl, withoutTrackingParams } from "./site-url"
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_APP_DOMAIN", undefined)
@@ -41,5 +41,18 @@ describe("site URLs", () => {
     expect(appUrl("//other.example/dashboard")).toBe("https://preview.example.com/other.example/dashboard")
     expect(appUrl("/\\other.example/dashboard")).toBe("https://preview.example.com/other.example/dashboard")
     expect(appUrl("/login?next=dashboard#form")).toBe("https://preview.example.com/login?next=dashboard#form")
+  })
+})
+
+describe("canonical share URLs", () => {
+  it("uses the path-based site URL and drops tracking parameters", () => {
+    expect(canonicalSiteUrl("alice")).toBe("https://getpersonalbrand.com/site/alice")
+    expect(withoutTrackingParams("https://getpersonalbrand.com/site/alice?utm_source=ig&utm_medium=bio"))
+      .toBe("https://getpersonalbrand.com/site/alice")
+  })
+
+  it("prefers a verified custom domain over the default site address", () => {
+    expect(canonicalSiteUrl("alice", "ada.example.com")).toBe("https://ada.example.com")
+    expect(withoutTrackingParams("https://ada.example.com/?utm_campaign=card")).toBe("https://ada.example.com")
   })
 })
