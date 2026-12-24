@@ -14,6 +14,8 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react"
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth"
 import { MarketingFooter } from "@/components/marketing/marketing-footer"
 import { MarketingHeader } from "@/components/marketing/marketing-header"
 
@@ -47,17 +49,18 @@ const editorSteps = [
   { icon: Globe2, title: "Publish and share", text: "Use your GPB address or connect a custom domain." },
 ]
 
-function StartLink({ light = false }: { light?: boolean }) {
+async function StartLink({ light = false }: { light?: boolean }) {
+  const session = await getServerSession(authOptions)
   return (
     <Link
-      href="/register"
+      href={session ? "/editor" : "/register"}
       className={`group inline-flex items-center justify-center gap-3 rounded-full px-6 py-3.5 text-sm font-extrabold transition sm:px-7 ${
         light
           ? "bg-[#d8ff8d] text-[#173f35] hover:bg-white"
           : "bg-[#173f35] text-white hover:bg-[#24594b]"
       }`}
     >
-      Build your free site
+      {session ? "Edit your site" : "Build your free site"}
       <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
     </Link>
   )
