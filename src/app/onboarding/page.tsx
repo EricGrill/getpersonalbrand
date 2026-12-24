@@ -1,8 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useSession } from "next-auth/react"
 import { TEMPLATES, cloneTemplateBlocks, Template } from "@/lib/templates"
+import { clearGoogleSignup, pendingGoogleSignup } from "@/lib/auth/google-signup"
+import { trackMarketingEvent } from "@/components/analytics/marketing-analytics"
+import { siteUrl } from "@/lib/site-url"
+import { validateUsername } from "@/lib/usernames"
 import { siteContentSchema } from "@/lib/validation/site-content"
 import { Check, ArrowRight, ArrowLeft, Loader2 } from "lucide-react"
 
@@ -10,19 +15,32 @@ type Step = "template" | "profile" | "links" | "complete"
 
 export default function OnboardingPage() {
   const router = useRouter()
+  const { data: session, update: updateSession } = useSession()
   const [step, setStep] = useState<Step>("template")
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
   const [profile, setProfile] = useState({
-    name: "",
     headline: "",
     bio: "",
   })
+  // Until edited, these follow the account: Google supplies a name, and its
+  // username is only a guess unless one was chosen on the signup form.
+  const [editedName, setName] = useState<string | null>(null)
+  const [editedUsername, setUsername] = useState<string | null>(() => pendingGoogleSignup() || null)
+  const currentUsername = session?.user?.username ?? ""
+  const name = editedName ?? session?.user?.name ?? ""
+  const username = editedUsername ?? currentUsername
   const [links, setLinks] = useState([
     { label: "Twitter", url: "", icon: "twitter" },
     { label: "LinkedIn", url: "", icon: "linkedin" },
   ])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (pendingGoogleSignup() === null) return
+    clearGoogleSignup()
+    void trackMarketingEvent("signup", "/register")
+  }, [])
 
   const handleTemplateSelect = (template: Template) => {
     setSelectedTemplate(template)
@@ -33,8 +51,13 @@ export default function OnboardingPage() {
     if (step === "template" && selectedTemplate) {
       setStep("profile")
     } else if (step === "profile") {
-      if (!profile.name.trim()) {
+      if (!name.trim()) {
         setError("Enter your name before continuing.")
+        return
+      }
+      const check = validateUsername(username)
+      if (username !== currentUsername && !check.ok) {
+        setError(check.error ?? "Choose another address.")
         return
       }
       setStep("links")
@@ -64,7 +87,7 @@ export default function OnboardingPage() {
       // Update hero block with profile data
       const heroBlock = blocks.find((b) => b.type === "hero")
       if (heroBlock && heroBlock.type === "hero") {
-        heroBlock.data.name = profile.name.trim() || "Your Name"
+        heroBlock.data.name = name.trim() || "Your Name"
         heroBlock.data.headline = profile.headline || "Your Headline"
         heroBlock.data.bio = profile.bio || "Tell your story here..."
       }
@@ -89,13 +112,18 @@ export default function OnboardingPage() {
       const response = await fetch("/api/onboarding/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(result.data),
+        body: JSON.stringify({
+          ...result.data,
+          ...(username !== currentUsername && { username }),
+        }),
       })
 
       if (!response.ok) {
         const body = await response.json().catch(() => null)
+        if (response.status === 409) setStep("profile")
         throw new Error(body?.error || "Could not create your site. Please try again.")
       }
+      if (username !== currentUsername) await updateSession({})
       setStep("complete")
       router.push("/editor")
     } catch (error) {
@@ -219,13 +247,32 @@ export default function OnboardingPage() {
                     id="profile-name"
                     maxLength={200}
                     type="text"
-                    value={profile.name}
-                    onChange={(e) =>
-                      setProfile((p) => ({ ...p, name: e.target.value }))
-                    }
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="John Smith"
                   />
+                </div>
+
+                <div>
+                  <label htmlFor="profile-username" className="block text-sm font-medium text-gray-700 mb-1">
+                    Your page address
+                  </label>
+                  <input
+                    id="profile-username"
+                    maxLength={30}
+                    type="text"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                    aria-describedby="profile-username-hint"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="yourname"
+                  />
+                  <p id="profile-username-hint" className="mt-1 text-xs text-gray-500 break-all">
+                    {siteUrl(username || "yourname").replace(/^https?:\/\//, "")}
+                  </p>
                 </div>
 
                 <div>

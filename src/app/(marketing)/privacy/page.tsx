@@ -20,6 +20,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5 marker:text-[#6b8f3d]">
           <li><strong className="font-semibold text-[#173f35]">Account details:</strong> your email address, username, and any optional name or profile details you provide.</li>
           <li><strong className="font-semibold text-[#173f35]">Password hash:</strong> if you register with a password, we store a cryptographic hash of it, not your plain-text password.</li>
+          <li><strong className="font-semibold text-[#173f35]">Google sign-in:</strong> if you continue with Google, we receive your name, email address, profile picture link, and Google account ID. We use them only to create your account and sign you in. We do not store Google access tokens, and we cannot see your Gmail, contacts, or files.</li>
           <li><strong className="font-semibold text-[#173f35]">Site content:</strong> the text, links, portfolio entries, layout, theme choices, and publishing settings you add.</li>
           <li><strong className="font-semibold text-[#173f35]">Images:</strong> images you upload for your profile or site, along with image URLs you choose to embed.</li>
           <li><strong className="font-semibold text-[#173f35]">Domain settings:</strong> custom domains you connect and their verification status.</li>

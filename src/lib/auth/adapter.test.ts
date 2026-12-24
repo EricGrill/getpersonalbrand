@@ -7,7 +7,7 @@ import { authAdapter, usernameFromEmail } from "./adapter"
 import { validateUsername } from "@/lib/usernames"
 
 vi.mock("./credentials", () => ({ authenticateCredentials: vi.fn() }))
-vi.mock("@/lib/prisma", () => ({ prisma: { user: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() } } }))
+vi.mock("@/lib/prisma", () => ({ prisma: { user: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() }, account: { findUnique: vi.fn(), create: vi.fn() } } }))
 
 const profile = { email: "Alice.Example@Example.com", name: "Alice", image: "https://example.com/avatar.png", emailVerified: null }
 
@@ -35,7 +35,7 @@ describe("Google adapter", () => {
     expect(validateUsername(user.username).ok).toBe(true)
     expect(used.size).toBe(2)
     expect(prisma.user.create).toHaveBeenLastCalledWith({ data: {
-      ...profile, email: "alice.example@example.com", username: user.username,
+      ...profile, email: "alice.example@example.com", emailVerified: expect.any(Date), username: user.username,
       site: { create: { content: [], theme: {}, published: false } },
     } })
     expect(adapter.getUserByEmail).toBeTypeOf("function")
@@ -114,6 +114,60 @@ describe("NextAuth configuration", () => {
     vi.mocked(prisma.user.findMany).mockRejectedValue(error)
     const params = { user: { id: "google-user", email: "alice@example.com", username: "alice" }, account: null }
     await expect(authOptions.callbacks!.signIn!(params)).rejects.toBe(error)
+  })
+
+  describe("Google sign-in", () => {
+    const google = (emailVerified: boolean) => ({
+      user: { id: "google-id", email: "alice@example.com", username: "" },
+      account: { type: "oauth" as const, provider: "google", providerAccountId: "google-id", access_token: "secret" },
+      profile: { email_verified: emailVerified } as never,
+    })
+    const signIn = async (params: ReturnType<typeof google>) =>
+      (await import("../auth")).authOptions.callbacks!.signIn!(params as never)
+    const existing = (emailVerified: Date | null) =>
+      vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "password-user", emailVerified }] as never)
+
+    it("rejects an email Google has not verified", async () => {
+      existing(new Date())
+      expect(await signIn(google(false))).toBe(false)
+      expect(prisma.account.create).not.toHaveBeenCalled()
+    })
+
+    it("lets a new verified email through without linking", async () => {
+      vi.mocked(prisma.user.findMany).mockResolvedValue([])
+      expect(await signIn(google(true))).toBe(true)
+      expect(prisma.account.create).not.toHaveBeenCalled()
+    })
+
+    it("links a verified password account without storing Google tokens", async () => {
+      existing(new Date())
+      expect(await signIn(google(true))).toBe(true)
+      expect(prisma.account.create).toHaveBeenCalledWith({
+        data: { userId: "password-user", type: "oauth", provider: "google", providerAccountId: "google-id" },
+      })
+    })
+
+    it("never links an unverified password account, which a stranger may have made", async () => {
+      existing(null)
+      expect(await signIn(google(true))).toBe("/login?error=EmailNotVerified")
+      expect(prisma.account.create).not.toHaveBeenCalled()
+    })
+
+    it("does not link twice", async () => {
+      existing(new Date())
+      vi.mocked(prisma.account.findUnique).mockResolvedValue({ id: "link" } as never)
+      expect(await signIn(google(true))).toBe(true)
+      expect(prisma.account.create).not.toHaveBeenCalled()
+    })
+  })
+
+  it("rereads the username from the database on a session update", async () => {
+    const { authOptions } = await import("../auth")
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ username: "chosen" } as never)
+    const token = await authOptions.callbacks!.jwt!({
+      token: { id: "u1", username: "guess" }, trigger: "update", session: { username: "forged" },
+    } as never)
+    expect(token.username).toBe("chosen")
   })
 
   it("blocks disabled OAuth accounts before sign-in", async () => {
