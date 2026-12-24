@@ -15,9 +15,10 @@ export default async function AppLayout({
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    // A page marked data-fill-screen (the editor) gets exactly the space left under the menu.
+    <div className="flex min-h-dvh flex-col bg-gray-50 md:has-[[data-fill-screen]]:h-dvh">
       <DashboardNav user={session.user} />
-      <main>{children}</main>
+      <main className="min-h-0 flex-1">{children}</main>
     </div>
   )
 }
