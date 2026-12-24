@@ -55,7 +55,7 @@ export function EditorClient({ username, initialBlocks, initialTheme,
   }
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div data-fill-screen className="h-dvh md:h-full md:min-h-[32rem]">
       <PageEditor initialBlocks={initialBlocks} initialTheme={initialTheme}
         initialPublishedBlocks={initialPublishedBlocks} initialPublishedTheme={initialPublishedTheme}
         isPublished={isPublished} onSave={handleSave} onPublish={handlePublish}

@@ -209,7 +209,7 @@ export function PageEditor({
   }
 
   return (
-    <div className="h-dvh flex flex-col bg-gray-100">
+    <div className="h-full flex flex-col bg-gray-100">
       <header className="shrink-0 bg-white border-b border-gray-200 p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-semibold text-gray-900">Page Editor</h1>
