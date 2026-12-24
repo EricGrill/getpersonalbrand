@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
+import { DashboardNav } from "@/components/dashboard/DashboardNav"
 
 export function BrandMark() {
   return (
@@ -13,6 +14,8 @@ export function BrandMark() {
 
 export async function MarketingHeader() {
   const session = await getServerSession(authOptions)
+  // Signed-in people get the same menu here as in the app.
+  if (session) return <DashboardNav user={session.user} />
 
   return (
     <header className="border-b border-[#173f35]/10 bg-[#f7f8f2]/95">
@@ -30,31 +33,19 @@ export async function MarketingHeader() {
           >
             Find a name
           </Link>
-          {session ? (
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-full bg-[#173f35] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#24594b]"
-            >
-              Dashboard
-              <ArrowUpRight className="size-4" aria-hidden="true" />
-            </Link>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/register"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#173f35] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#24594b] sm:px-5"
-              >
-                Start free
-                <ArrowUpRight className="hidden size-4 sm:block" aria-hidden="true" />
-              </Link>
-            </>
-          )}
+          <Link
+            href="/login"
+            className="whitespace-nowrap rounded-full px-2 py-2 text-sm font-semibold text-[#173f35] transition hover:bg-[#173f35]/5 sm:px-3"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/register"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#173f35] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#24594b] sm:px-5"
+          >
+            Start free
+            <ArrowUpRight className="hidden size-4 sm:block" aria-hidden="true" />
+          </Link>
         </nav>
       </div>
     </header>
