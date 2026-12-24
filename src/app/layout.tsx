@@ -1,14 +1,13 @@
 import type { Metadata } from "next"
-import { Inter } from "next/font/google"
+// Bundled fonts: fetching them from Google during the build broke two deploys.
+import "@fontsource-variable/inter"
+import "@fontsource-variable/dm-sans"
+import "@fontsource-variable/oswald"
+import "@fontsource-variable/libre-baskerville"
 import "./globals.css"
 import { SessionProvider } from "@/components/providers/SessionProvider"
 import { GoogleAnalytics } from "@/components/analytics/google-analytics"
 import { MarketingAnalytics } from "@/components/analytics/marketing-analytics"
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-})
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://getpersonalbrand.com"),
@@ -56,7 +55,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} font-sans antialiased`}>
+      <body className="font-sans antialiased">
         <SessionProvider>{children}</SessionProvider>
         <MarketingAnalytics />
         <GoogleAnalytics measurementId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID} />

@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  /* Every page is designed light. Following dark mode made typed text invisible. */
+  color-scheme: light;
+  --font-inter: "Inter Variable";
   --background: #ffffff;
   --foreground: #171717;
 }
@@ -12,12 +15,6 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
 body {
   background: var(--background);
