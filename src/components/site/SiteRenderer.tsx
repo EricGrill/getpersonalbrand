@@ -1,33 +1,15 @@
 "use client"
 
 import type { CSSProperties } from "react"
-import { DM_Sans, Libre_Baskerville, Oswald } from "next/font/google"
 import { Block, SiteTheme } from "@/types/blocks"
 import { BlockRenderer } from "@/components/blocks"
 import { resolveTemplate, templateVars } from "@/lib/templates"
 
-const modernFont = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-})
-
-const boldFont = Oswald({
-  subsets: ["latin"],
-  weight: ["500", "700"],
-  display: "swap",
-})
-
-const classicFont = Libre_Baskerville({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  display: "swap",
-})
-
+// The font files ship with the app; src/app/layout.tsx loads them.
 const FONTS = {
-  modern: modernFont,
-  bold: boldFont,
-  classic: classicFont,
+  modern: '"DM Sans Variable", Arial, sans-serif',
+  bold: '"Oswald Variable", Arial, sans-serif',
+  classic: '"Libre Baskerville Variable", Georgia, serif',
 }
 
 interface SiteRendererProps {
@@ -46,12 +28,12 @@ export function SiteRenderer({ blocks, theme, onLinkClick, siteId }: SiteRendere
   return (
     <div
       data-template={template}
-      className={`${font.className} min-h-screen w-full max-w-full`}
+      className="min-h-screen w-full max-w-full"
       style={{
         ...(vars as CSSProperties),
         background: "var(--gpb-bg)",
         color: "var(--gpb-fg)",
-        fontFamily: font.style.fontFamily,
+        fontFamily: font,
       }}
     >
       <main

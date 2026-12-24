@@ -1,17 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 import { cleanup, render, screen } from "@testing-library/react"
 import { SiteRenderer } from "./SiteRenderer"
 import type { Block, SiteTheme } from "@/types/blocks"
-
-vi.mock("next/font/google", () => ({
-  DM_Sans: () => ({ className: "font-modern", style: { fontFamily: "DM Sans, sans-serif" } }),
-  Oswald: () => ({ className: "font-bold", style: { fontFamily: "Oswald, sans-serif" } }),
-  Libre_Baskerville: () => ({
-    className: "font-classic",
-    style: { fontFamily: "Libre Baskerville, serif" },
-  }),
-}))
 
 afterEach(cleanup)
 
@@ -94,19 +85,19 @@ describe("SiteRenderer templates", () => {
 
     const root = () => container.querySelector("[data-template]") as HTMLElement | null
     expect(root()?.dataset.template).toBe("modern")
-    expect(root()?.className).toContain("font-modern")
+    expect(root()?.style.fontFamily).toContain("DM Sans")
     const modernBg = root()?.style.getPropertyValue("--gpb-bg")
     const modernHero = container.querySelector("[data-hero-layout]")?.getAttribute("data-hero-layout")
 
     rerender(<SiteRenderer blocks={savedBlocks} theme={theme("bold", "#7c3aed")} />)
     expect(root()?.dataset.template).toBe("bold")
-    expect(root()?.className).toContain("font-bold")
+    expect(root()?.style.fontFamily).toContain("Oswald")
     const boldBg = root()?.style.getPropertyValue("--gpb-bg")
     const boldHero = container.querySelector("[data-hero-layout]")?.getAttribute("data-hero-layout")
 
     rerender(<SiteRenderer blocks={savedBlocks} theme={theme("classic", "#0d9488")} />)
     expect(root()?.dataset.template).toBe("classic")
-    expect(root()?.className).toContain("font-classic")
+    expect(root()?.style.fontFamily).toContain("Libre Baskerville")
     const classicBg = root()?.style.getPropertyValue("--gpb-bg")
     const classicHero = container.querySelector("[data-hero-layout]")?.getAttribute("data-hero-layout")
 

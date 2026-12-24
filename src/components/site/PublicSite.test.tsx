@@ -17,15 +17,6 @@ vi.mock("@/lib/public-site", () => ({
   getPublicSiteMetadata: vi.fn(),
 }))
 
-vi.mock("next/font/google", () => ({
-  DM_Sans: () => ({ className: "font-modern", style: { fontFamily: "DM Sans, sans-serif" } }),
-  Oswald: () => ({ className: "font-bold", style: { fontFamily: "Oswald, sans-serif" } }),
-  Libre_Baskerville: () => ({
-    className: "font-classic",
-    style: { fontFamily: "Libre Baskerville, serif" },
-  }),
-}))
-
 const site: PublicSiteData = {
   id: "site-1",
   username: "ada",
