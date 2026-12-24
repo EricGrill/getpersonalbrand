@@ -25,7 +25,8 @@ describe.skipIf(!databaseConfigured)('PostgreSQL foundation integration', () => 
   })
 
   it('atomically accepts only the limit during concurrent requests', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 0, 1))
+    // Far in the future: the analytics tests share this database and prune old rows while this runs.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2100, 0, 1))
     try {
       const options = { key: `${prefix}:concurrent`, limit: 5, windowSeconds: 60 }
       const results = await Promise.all(Array.from({ length: 20 }, () => rateLimit(options)))
@@ -34,7 +35,7 @@ describe.skipIf(!databaseConfigured)('PostgreSQL foundation integration', () => 
       const row = await prisma.rateLimit.findFirstOrThrow({ where: { key: options.key } })
       expect(row.count).toBe(20)
 
-      now.mockReturnValue(Date.UTC(2026, 0, 1, 0, 1))
+      now.mockReturnValue(Date.UTC(2100, 0, 1, 0, 1))
       await expect(rateLimit(options)).resolves.toEqual({ ok: true, remaining: 4 })
     } finally {
       now.mockRestore()
