@@ -5,12 +5,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { getProviders, signIn } from "next-auth/react"
 import { useSearchParams } from "next/navigation"
 import { GoogleSignIn } from "./_components/GoogleSignIn"
+import LoginPage from "./login/page"
+import { pendingGoogleSignup } from "@/lib/auth/google-signup"
 import { EmailLinkForm } from "./_components/EmailLinkForm"
 import { ResetPasswordForm } from "./reset-password/ResetPasswordForm"
 import { VerifyEmailForm } from "./verify-email/VerifyEmailForm"
 
 vi.mock("next-auth/react", () => ({ getProviders: vi.fn(), signIn: vi.fn() }))
-vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }))
+vi.mock("next/navigation", () => ({ useSearchParams: vi.fn(), useRouter: vi.fn() }))
 const fetchMock = vi.fn()
 const token = "a".repeat(64)
 
@@ -35,9 +37,19 @@ describe("Google sign-in button", () => {
 
   it("starts Google sign-in when configured", async () => {
     vi.mocked(getProviders).mockResolvedValue({ google: { id: "google", name: "Google", type: "oauth", signinUrl: "/api/auth/signin/google", callbackUrl: "/api/auth/callback/google" } } as Awaited<ReturnType<typeof getProviders>>)
-    render(<GoogleSignIn />)
+    render(<GoogleSignIn username="ada" />)
     fireEvent.click(await screen.findByRole("button", { name: "Continue with Google" }))
     expect(signIn).toHaveBeenCalledWith("google", { callbackUrl: "/dashboard" })
+    expect(pendingGoogleSignup()).toBe("ada")
+  })
+})
+
+describe("login page after a failed Google sign-in", () => {
+  it.each([["EmailNotVerified", "already has an account"], ["AccessDenied", "did not work"]])("explains %s", (code, text) => {
+    vi.mocked(getProviders).mockResolvedValue(null)
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams({ error: code }) as never)
+    render(<LoginPage />)
+    expect(screen.getByText(new RegExp(text))).toBeTruthy()
   })
 })
 

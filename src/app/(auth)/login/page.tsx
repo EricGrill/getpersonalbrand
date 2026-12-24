@@ -7,6 +7,14 @@ import Link from "next/link"
 import { loginDestination } from "@/lib/auth/redirect"
 import { GoogleSignIn } from "../_components/GoogleSignIn"
 
+function signInError(code: string | null): string {
+  if (!code) return ""
+  if (code === "EmailNotVerified" || code === "OAuthAccountNotLinked") {
+    return "This email already has an account with a password. Sign in with the password, or verify your email first and then use Google."
+  }
+  return "Google sign-in did not work. Please try again."
+}
+
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -14,7 +22,7 @@ function LoginForm() {
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState("")
+  const [error, setError] = useState(() => signInError(searchParams.get("error")))
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {

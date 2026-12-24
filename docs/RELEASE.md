@@ -40,6 +40,6 @@ Rollback: rerun the `production` job of an earlier pipeline.
 
 - `FILES_S3_*`: image uploads, stored on lando (`files.chainbytes.com`) since 2026-12-23.
 - `VERCEL_TOKEN` / `VERCEL_PROJECT_ID` / `VERCEL_TEAM_ID` in the **app** runtime: custom domains for users (written against the Vercel API, which is gone; needs a new domain backend). Needs a project-scoped token.
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google sign-in.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Google sign-in. The client lives in its own Google Cloud project, GetPersonalBrand; its redirect address is `https://getpersonalbrand.com/api/auth/callback/google`. Only name, email and picture are requested, and no Google tokens are stored.
 - `ADMIN_EMAILS`: admin review queue. Set to the owner's address in app.env.
 - Subdomain links (`NEXT_PUBLIC_SITE_URL_MODE=subdomain`) need `*.getpersonalbrand.com` added to the project. Sites use `/site/<username>` until then.

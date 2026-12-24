@@ -15,7 +15,8 @@ vi.mock("@/lib/auth", () => ({ authOptions: {} }))
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn() }))
 vi.mock("@/lib/prisma", () => ({ prisma: {
   site: { findUnique: vi.fn(), update: vi.fn(), upsert: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), update: vi.fn() },
+  $transaction: vi.fn(),
 } }))
 
 const payload = () => ({ blocks: [createBlock("hero")], theme: DEFAULT_THEME })
@@ -70,6 +71,30 @@ describe("draft and publication routes", () => {
     expect(prisma.site.upsert).toHaveBeenCalledWith({ where: { userId: "owner" }, create: { userId: "owner", ...data }, update: data })
     expect(revalidatePath).toHaveBeenCalledWith("/s/alice")
     expect(revalidatePath).toHaveBeenCalledWith("/s/_custom")
+  })
+
+  it("onboarding sets a new username only before the first publication", async () => {
+    vi.mocked(prisma.site.findUnique).mockResolvedValue({ publishedAt: null } as never)
+    expect((await onboard(request({ ...payload(), username: "Ada" }))).status).toBe(200)
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "owner" }, data: { username: "ada" } })
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1)
+    expect(revalidatePath).toHaveBeenCalledWith("/s/ada")
+
+    vi.mocked(prisma.site.findUnique).mockResolvedValue({ publishedAt: new Date() } as never)
+    expect((await onboard(request({ ...payload(), username: "other" }))).status).toBe(409)
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1)
+  })
+
+  it("onboarding refuses reserved, malformed and taken usernames", async () => {
+    vi.mocked(prisma.site.findUnique).mockResolvedValue({ publishedAt: null } as never)
+    for (const username of ["admin", "a", 7]) {
+      expect((await onboard(request({ ...payload(), username }))).status).toBe(409)
+    }
+    expect(prisma.user.update).not.toHaveBeenCalled()
+    vi.mocked(prisma.$transaction).mockRejectedValue({ code: "P2002" })
+    const response = await onboard(request({ ...payload(), username: "taken" }))
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toContain("already taken")
   })
 
   it.each([["save", save, payload()], ["publish", publish, { published: true }], ["onboard", onboard, payload()]] as const)("%s rejects attempts to select another user's site", async (_, handler, body) => {

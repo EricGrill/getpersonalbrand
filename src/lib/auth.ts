@@ -1,7 +1,7 @@
 import { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
-import GoogleProvider from "next-auth/providers/google"
-import { authAdapter } from "./auth/adapter"
+import GoogleProvider, { type GoogleProfile } from "next-auth/providers/google"
+import { authAdapter, linkOAuthAccount } from "./auth/adapter"
 import { authenticateCredentials } from "./auth/credentials"
 import { prisma } from "./prisma"
 import { AmbiguousEmailError, findUserByEmail } from "./auth/users"
@@ -37,21 +37,39 @@ export const authOptions: NextAuthOptions = {
     strategy: "jwt",
   },
   callbacks: {
-    async signIn({ user }) {
+    async signIn({ user, account, profile }) {
       const existing = await prisma.user.findUnique({ where: { id: user.id } })
       if (existing?.disabledAt) return false
       try {
         const emailUser = user.email ? await findUserByEmail(user.email) : null
-        return !emailUser?.disabledAt
+        if (emailUser?.disabledAt) return false
+        if (account?.provider !== "google") return true
+        if ((profile as GoogleProfile | undefined)?.email_verified !== true) return false
+        if (!emailUser) return true
+
+        const { type, provider, providerAccountId } = account
+        const linked = await prisma.account.findUnique({
+          where: { provider_providerAccountId: { provider, providerAccountId } },
+        })
+        if (linked) return true
+        // Anyone can register a password account with someone else's email. Only join
+        // the two when the password account has proven it owns the address as well.
+        if (!emailUser.emailVerified) return "/login?error=EmailNotVerified"
+        await linkOAuthAccount({ userId: emailUser.id, type, provider, providerAccountId })
+        return true
       } catch (error) {
         if (error instanceof AmbiguousEmailError) return false
         throw error
       }
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id
         token.username = user.username
+      } else if (trigger === "update") {
+        // Onboarding can change the username; always reread it instead of trusting the client.
+        const current = await prisma.user.findUnique({ where: { id: token.id }, select: { username: true } })
+        if (current) token.username = current.username
       }
       return token
     },
@@ -65,6 +83,7 @@ export const authOptions: NextAuthOptions = {
   },
   pages: {
     signIn: "/login",
+    error: "/login",
     newUser: "/onboarding",
   },
 }

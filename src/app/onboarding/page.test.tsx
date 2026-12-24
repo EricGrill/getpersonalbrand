@@ -2,11 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import OnboardingPage from "./page"
+import { pendingGoogleSignup, rememberGoogleSignup } from "@/lib/auth/google-signup"
+import { trackMarketingEvent } from "@/components/analytics/marketing-analytics"
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }))
+const { push, update, session } = vi.hoisted(() => ({
+  push: vi.fn(), update: vi.fn(), session: { user: { username: "alice", name: "" } },
+}))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: session, update }) }))
+vi.mock("@/components/analytics/marketing-analytics", () => ({ trackMarketingEvent: vi.fn() }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
 
-beforeEach(() => { push.mockReset() })
+beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); session.user.name = "" })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 function enterProfile() {
@@ -58,6 +64,31 @@ describe("onboarding", () => {
     expect(payload.blocks.find((block: { type: string }) => block.type === "hero").data.name).toBe("Ada Lovelace")
     expect(payload.blocks.find((block: { type: string }) => block.type === "links").data.links[0].url).toBe("https://example.com/")
     expect(payload.siteId).toBeUndefined()
+    expect(payload.username).toBeUndefined()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it("after Google, prefills the name, keeps the chosen address and counts one signup", async () => {
+    session.user.name = "Ada Lovelace"
+    rememberGoogleSignup("ada")
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ error: "That address is already taken. Try another one." }) })
+      .mockResolvedValueOnce({ ok: true })
+    vi.stubGlobal("fetch", fetch)
+    enterProfile()
+    expect(trackMarketingEvent).toHaveBeenCalledTimes(1)
+    expect(pendingGoogleSignup()).toBeNull()
+    expect((screen.getByLabelText("Your Name") as HTMLInputElement).value).toBe("Ada Lovelace")
+    expect((screen.getByLabelText("Your page address") as HTMLInputElement).value).toBe("ada")
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Create My Site/ }))
+    // A taken address returns to the step where it can be changed.
+    fireEvent.change(await screen.findByLabelText("Your page address"), { target: { value: "Ada L-2" } })
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Create My Site/ }))
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/editor"))
+    expect(JSON.parse(fetch.mock.calls[1][1].body).username).toBe("adal-2")
+    expect(update).toHaveBeenCalledWith({})
   })
 
   it("reports network errors without losing the current step", async () => {

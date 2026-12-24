@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
 import { PrismaAdapter } from "@auth/prisma-adapter"
-import type { Adapter, AdapterUser } from "next-auth/adapters"
+import type { Adapter, AdapterAccount, AdapterUser } from "next-auth/adapters"
 import { prisma } from "@/lib/prisma"
 import { validateUsername } from "@/lib/usernames"
 import { findUserByEmail } from "./users"
@@ -12,9 +12,16 @@ export function usernameFromEmail(email: string): string {
   return validateUsername(base).ok ? base : "member"
 }
 
+// Only the link to the Google account is stored; its access tokens are never needed.
+export async function linkOAuthAccount(account: Pick<AdapterAccount, "userId" | "provider" | "providerAccountId"> & { type: string }) {
+  const { userId, type, provider, providerAccountId } = account
+  await prisma.account.create({ data: { userId, type, provider, providerAccountId } })
+}
+
 export function authAdapter(): Adapter {
   return {
     ...PrismaAdapter(prisma) as Adapter,
+    linkAccount: linkOAuthAccount,
     getUserByEmail: findUserByEmail,
     async createUser(data: Omit<AdapterUser, "id">) {
       const email = normalizeEmail(data.email)
@@ -28,7 +35,8 @@ export function authAdapter(): Adapter {
               email,
               name: data.name,
               image: data.image,
-              emailVerified: data.emailVerified,
+              // The signIn callback only lets verified Google emails get this far.
+              emailVerified: new Date(),
               username,
               site: { create: { content: [], theme: {}, published: false } },
             },

@@ -183,7 +183,7 @@ export default function RegisterPage({ searchParams }: { searchParams: Promise<{
           </button>
         </form>
 
-        <GoogleSignIn />
+        <GoogleSignIn username={formData.username} />
 
         <p className="mt-2 text-center text-sm text-gray-600">
           Already have an account?{" "}
